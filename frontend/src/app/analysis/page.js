@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import TopNav from "../components/TopNav";
+import Tesseract from "tesseract.js";
 
 const API_URL = "http://127.0.0.1:8000/analysis";
 
@@ -41,6 +42,8 @@ export default function AnalysisPage() {
   const [channel, setChannel] = useState("SMS");
   const [senderNumber, setSenderNumber] = useState("");
   const [suspiciousUrl, setSuspiciousUrl] = useState("");
+  const [ocrLoading, setOcrLoading] = useState(false);
+  const [screenshotName, setScreenshotName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
@@ -52,6 +55,38 @@ export default function AnalysisPage() {
       resultRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }, [result]);
+
+  async function handleScreenshotUpload(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setScreenshotName(file.name);
+    setOcrLoading(true);
+    setError("");
+    setResult(null);
+
+    try {
+      const {
+        data: { text: extractedText },
+      } = await Tesseract.recognize(file, "eng+ben");
+
+      const cleaned = extractedText.trim();
+      if (cleaned.length < 10) {
+        setError(
+          "Could not read enough text from that screenshot. Try a clearer picture or type the message below."
+        );
+      } else {
+        setText(cleaned);
+      }
+    } catch {
+      setError(
+        "Could not read the screenshot. Try another image or paste the message text below."
+      );
+    } finally {
+      setOcrLoading(false);
+      e.target.value = "";
+    }
+  }
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -107,6 +142,7 @@ export default function AnalysisPage() {
     setChannel("SMS");
     setSenderNumber("");
     setSuspiciousUrl("");
+    setScreenshotName("");
     setResult(null);
     setError("");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -147,6 +183,37 @@ export default function AnalysisPage() {
         <div className="grid grid-cols-1 lg:grid-cols-[1.5fr_0.8fr] gap-6">
           <div className="space-y-6">
             {/* Input form */}
+            <div className="mb-7 border-2 border-dashed border-[#cbd3c9] bg-[#f8f9f5] p-5">
+                <p className="text-sm font-bold text-[#172b35]">
+                  Have a screenshot? Upload it here
+                </p>
+                <p className="text-xs text-[#66766f] mt-1">
+                  Works with English and Bangla screenshots (PNG, JPG). We will read the message for you.
+                </p>
+
+                <label
+                  htmlFor="screenshot-upload"
+                  className={`inline-block mt-4 bg-[#d76b42] text-white text-xs font-semibold px-4 py-3 cursor-pointer hover:bg-[#c25b34] transition-colors ${
+                    ocrLoading || loading ? "opacity-60 pointer-events-none" : ""
+                  }`}
+                >
+                  {ocrLoading ? "Reading screenshot..." : "Choose screenshot"}
+                </label>
+                <input
+                  id="screenshot-upload"
+                  type="file"
+                  accept="image/*"
+                  onChange={handleScreenshotUpload}
+                  disabled={ocrLoading || loading}
+                  className="hidden"
+                />
+
+                {screenshotName && !ocrLoading && (
+                  <p className="text-xs text-[#526761] mt-3">
+                    Loaded: <span className="font-semibold">{screenshotName}</span> (check the text below, then click &ldquo;Check this message&rdquo;)
+                  </p>
+                )}
+              </div>
             <form
               onSubmit={handleSubmit}
               className="bg-white border border-[#e0e3dc] p-6 md:p-10"
