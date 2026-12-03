@@ -38,6 +38,9 @@ const LEVEL_STYLES = {
 
 export default function AnalysisPage() {
   const [text, setText] = useState("");
+  const [channel, setChannel] = useState("SMS");
+  const [senderNumber, setSenderNumber] = useState("");
+  const [suspiciousUrl, setSuspiciousUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
@@ -67,7 +70,12 @@ export default function AnalysisPage() {
       const response = await fetch(API_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: trimmed }),
+        body: JSON.stringify({
+          text: trimmed,
+          channel,
+          sender_number: senderNumber.trim() || null,
+          suspicious_url: suspiciousUrl.trim() || null,
+        }),
       });
 
       if (response.status === 422) {
@@ -96,6 +104,9 @@ export default function AnalysisPage() {
 
   function handleReset() {
     setText("");
+    setChannel("SMS");
+    setSenderNumber("");
+    setSuspiciousUrl("");
     setResult(null);
     setError("");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -182,25 +193,55 @@ export default function AnalysisPage() {
                 </span>
               </div>
 
-              {/* Upload placeholders (not working yet) */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-8">
-                <div
-                  aria-disabled="true"
-                  className="border-2 border-dashed border-[#d7dcd4] bg-[#f8f9f5] p-5 text-center opacity-70"
-                >
-                  <p className="font-semibold text-sm">Screenshot upload</p>
-                  <p className="text-xs text-[#84918a] mt-1">
-                    Coming soon. Prototype only.
-                  </p>
+              {/* Optional context inputs (USED TO BE (Upload placeholders (not working yet)) */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-8">
+                <div>
+                  <label htmlFor="channel" className="block text-xs font-bold mb-2">
+                    Channel
+                  </label>
+                  <select
+                    id="channel"
+                    value={channel}
+                    onChange={(e) => setChannel(e.target.value)}
+                    disabled={loading}
+                    className="w-full border border-[#dce1da] bg-[#fafbf8] p-3 text-sm outline-none focus:border-[#d76b42] disabled:opacity-60"
+                  >
+                    <option value="SMS">SMS</option>
+                    <option value="WhatsApp / Messenger">WhatsApp / Messenger</option>
+                    <option value="Phone Call">Phone Call</option>
+                    <option value="Email">Email</option>
+                    <option value="Social Media / Website">Social Media / Website</option>
+                  </select>
                 </div>
-                <div
-                  aria-disabled="true"
-                  className="border-2 border-dashed border-[#d7dcd4] bg-[#f8f9f5] p-5 text-center opacity-70"
-                >
-                  <p className="font-semibold text-sm">Voice note upload</p>
-                  <p className="text-xs text-[#84918a] mt-1">
-                    Coming soon. Prototype only.
-                  </p>
+
+                <div>
+                  <label htmlFor="sender-number" className="block text-xs font-bold mb-2">
+                    Sender number (optional)
+                  </label>
+                  <input
+                    id="sender-number"
+                    type="text"
+                    value={senderNumber}
+                    onChange={(e) => setSenderNumber(e.target.value)}
+                    disabled={loading}
+                    placeholder="e.g. 017XXXXXXXX"
+                    className="w-full border border-[#dce1da] bg-[#fafbf8] p-3 text-sm outline-none focus:border-[#d76b42] disabled:opacity-60"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="suspicious-url" className="block text-xs font-bold mb-2">
+                    Suspicious link (optional)
+                  </label>
+                  <input
+                    id="suspicious-url"
+                    type="text"
+                    value={suspiciousUrl}
+                    onChange={(e) => setSuspiciousUrl(e.target.value)}
+                    disabled={loading}
+                    placeholder="https://..."
+                    className="w-full border border-[#dce1da] bg-[#fafbf8] p-3 text-sm outline-none focus:border-[#d76b42] disabled:opacity-60"
+                  />
                 </div>
               </div>
 
