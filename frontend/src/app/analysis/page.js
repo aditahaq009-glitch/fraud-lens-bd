@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import TopNav from "../components/TopNav";
+import Tesseract from "tesseract.js";
 
 const API_URL = "http://127.0.0.1:8000/analysis";
 
@@ -38,6 +39,11 @@ const LEVEL_STYLES = {
 
 export default function AnalysisPage() {
   const [text, setText] = useState("");
+  const [channel, setChannel] = useState("SMS");
+  const [senderNumber, setSenderNumber] = useState("");
+  const [suspiciousUrl, setSuspiciousUrl] = useState("");
+  const [ocrLoading, setOcrLoading] = useState(false);
+  const [screenshotName, setScreenshotName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
@@ -49,6 +55,38 @@ export default function AnalysisPage() {
       resultRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }, [result]);
+
+  async function handleScreenshotUpload(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setScreenshotName(file.name);
+    setOcrLoading(true);
+    setError("");
+    setResult(null);
+
+    try {
+      const {
+        data: { text: extractedText },
+      } = await Tesseract.recognize(file, "eng+ben");
+
+      const cleaned = extractedText.trim();
+      if (cleaned.length < 10) {
+        setError(
+          "Could not read enough text from that screenshot. Try a clearer picture or type the message below."
+        );
+      } else {
+        setText(cleaned);
+      }
+    } catch {
+      setError(
+        "Could not read the screenshot. Try another image or paste the message text below."
+      );
+    } finally {
+      setOcrLoading(false);
+      e.target.value = "";
+    }
+  }
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -67,7 +105,12 @@ export default function AnalysisPage() {
       const response = await fetch(API_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: trimmed }),
+        body: JSON.stringify({
+          text: trimmed,
+          channel,
+          sender_number: senderNumber.trim() || null,
+          suspicious_url: suspiciousUrl.trim() || null,
+        }),
       });
 
       if (response.status === 422) {
@@ -96,6 +139,10 @@ export default function AnalysisPage() {
 
   function handleReset() {
     setText("");
+    setChannel("SMS");
+    setSenderNumber("");
+    setSuspiciousUrl("");
+    setScreenshotName("");
     setResult(null);
     setError("");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -136,6 +183,37 @@ export default function AnalysisPage() {
         <div className="grid grid-cols-1 lg:grid-cols-[1.5fr_0.8fr] gap-6">
           <div className="space-y-6">
             {/* Input form */}
+            <div className="mb-7 border-2 border-dashed border-[#cbd3c9] bg-[#f8f9f5] p-5">
+                <p className="text-sm font-bold text-[#172b35]">
+                  Have a screenshot? Upload it here
+                </p>
+                <p className="text-xs text-[#66766f] mt-1">
+                  Works with English and Bangla screenshots (PNG, JPG). We will read the message for you.
+                </p>
+
+                <label
+                  htmlFor="screenshot-upload"
+                  className={`inline-block mt-4 bg-[#d76b42] text-white text-xs font-semibold px-4 py-3 cursor-pointer hover:bg-[#c25b34] transition-colors ${
+                    ocrLoading || loading ? "opacity-60 pointer-events-none" : ""
+                  }`}
+                >
+                  {ocrLoading ? "Reading screenshot..." : "Choose screenshot"}
+                </label>
+                <input
+                  id="screenshot-upload"
+                  type="file"
+                  accept="image/*"
+                  onChange={handleScreenshotUpload}
+                  disabled={ocrLoading || loading}
+                  className="hidden"
+                />
+
+                {screenshotName && !ocrLoading && (
+                  <p className="text-xs text-[#526761] mt-3">
+                    Loaded: <span className="font-semibold">{screenshotName}</span> (check the text below, then click &ldquo;Check this message&rdquo;)
+                  </p>
+                )}
+              </div>
             <form
               onSubmit={handleSubmit}
               className="bg-white border border-[#e0e3dc] p-6 md:p-10"
@@ -182,25 +260,55 @@ export default function AnalysisPage() {
                 </span>
               </div>
 
-              {/* Upload placeholders (not working yet) */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-8">
-                <div
-                  aria-disabled="true"
-                  className="border-2 border-dashed border-[#d7dcd4] bg-[#f8f9f5] p-5 text-center opacity-70"
-                >
-                  <p className="font-semibold text-sm">Screenshot upload</p>
-                  <p className="text-xs text-[#84918a] mt-1">
-                    Coming soon. Prototype only.
-                  </p>
+              {/* Optional context inputs (USED TO BE (Upload placeholders (not working yet)) */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-8">
+                <div>
+                  <label htmlFor="channel" className="block text-xs font-bold mb-2">
+                    Channel
+                  </label>
+                  <select
+                    id="channel"
+                    value={channel}
+                    onChange={(e) => setChannel(e.target.value)}
+                    disabled={loading}
+                    className="w-full border border-[#dce1da] bg-[#fafbf8] p-3 text-sm outline-none focus:border-[#d76b42] disabled:opacity-60"
+                  >
+                    <option value="SMS">SMS</option>
+                    <option value="WhatsApp / Messenger">WhatsApp / Messenger</option>
+                    <option value="Phone Call">Phone Call</option>
+                    <option value="Email">Email</option>
+                    <option value="Social Media / Website">Social Media / Website</option>
+                  </select>
                 </div>
-                <div
-                  aria-disabled="true"
-                  className="border-2 border-dashed border-[#d7dcd4] bg-[#f8f9f5] p-5 text-center opacity-70"
-                >
-                  <p className="font-semibold text-sm">Voice note upload</p>
-                  <p className="text-xs text-[#84918a] mt-1">
-                    Coming soon. Prototype only.
-                  </p>
+
+                <div>
+                  <label htmlFor="sender-number" className="block text-xs font-bold mb-2">
+                    Sender number (optional)
+                  </label>
+                  <input
+                    id="sender-number"
+                    type="text"
+                    value={senderNumber}
+                    onChange={(e) => setSenderNumber(e.target.value)}
+                    disabled={loading}
+                    placeholder="e.g. 017XXXXXXXX"
+                    className="w-full border border-[#dce1da] bg-[#fafbf8] p-3 text-sm outline-none focus:border-[#d76b42] disabled:opacity-60"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="suspicious-url" className="block text-xs font-bold mb-2">
+                    Suspicious link (optional)
+                  </label>
+                  <input
+                    id="suspicious-url"
+                    type="text"
+                    value={suspiciousUrl}
+                    onChange={(e) => setSuspiciousUrl(e.target.value)}
+                    disabled={loading}
+                    placeholder="https://..."
+                    className="w-full border border-[#dce1da] bg-[#fafbf8] p-3 text-sm outline-none focus:border-[#d76b42] disabled:opacity-60"
+                  />
                 </div>
               </div>
 

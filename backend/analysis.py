@@ -1,4 +1,5 @@
 import re
+from typing import Optional
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
@@ -7,6 +8,9 @@ router = APIRouter(prefix="/analysis", tags=["Scam Analysis"])
 
 class AnalysisRequest(BaseModel):
     text: str = Field(min_length=10, max_length=5000)
+    channel: Optional[str] = Field(default=None, max_length=50)
+    sender_number: Optional[str] = Field(default=None, max_length=30)
+    suspicious_url: Optional[str] = Field(default=None, max_length=500)
 
 
 # A job word must be present for job-fee rules to count
@@ -104,9 +108,64 @@ def rule_matches(rule, text):
     return found
 
 
-def analyze_text(text: str) -> dict:
+def analyze_text(
+    text: str,
+    channel: Optional[str] = None,
+    sender_number: Optional[str] = None,
+    suspicious_url: Optional[str] = None,
+) -> dict:
     matched = [rule for rule in RULES if rule_matches(rule, text)]
     score = min(sum(rule["points"] for rule in matched), 100)
+
+    extra_indicators = []
+    category_points = {}
+
+    if suspicious_url and suspicious_url.strip():
+        url = suspicious_url.strip()
+        if re.search(r"(bit\.ly|tinyurl|cutt\.ly|t\.co/)", url, re.IGNORECASE):
+            extra_indicators.append({"label": "Shortened link", "points": 25})
+            category_points["Phishing link"] = category_points.get("Phishing link", 0) + 25
+        elif re.search(r"https?://", url, re.IGNORECASE):
+            extra_indicators.append({"label": "Contains a web link", "points": 10})
+            category_points["Phishing link"] = category_points.get("Phishing link", 0) + 10
+
+        if re.search(r"(bkash|nagad|rocket)", url, re.IGNORECASE) and not re.search(
+            r"\b(bkash\.com|nagad\.com\.bd|dutchbanglabank\.com)\b", url, re.IGNORECASE
+        ):
+            extra_indicators.append(
+                {"label": "Lookalike link pretending to be a known service", "points": 30}
+            )
+            category_points["Phishing link"] = category_points.get("Phishing link", 0) + 30
+
+    if sender_number and sender_number.strip():
+        cleaned_num = re.sub(r"[\s\-()]", "", sender_number.strip())
+        official_claim = re.search(
+            r"(bkash|nagad|rocket|bank|customer (care|service)|helpline|officer|police)",
+            text,
+            re.IGNORECASE,
+        )
+        if re.match(r"^(\+?88)?01[3-9]\d{8}$", cleaned_num) and official_claim:
+            extra_indicators.append(
+                {
+                    "label": "Personal mobile number claiming to be an official service",
+                    "points": 25,
+                }
+            )
+            category_points["Impersonation scam"] = (
+                category_points.get("Impersonation scam", 0) + 25
+            )
+
+    if channel and channel.strip().lower() in {"phone call", "call"}:
+        if re.search(r"(\botp\b|\bpin\b|ওটিপি|পিন|police|officer)", text, re.IGNORECASE):
+            extra_indicators.append(
+                {
+                    "label": "High-pressure or sensitive request over a phone call",
+                    "points": 15,
+                }
+            )
+
+    extra_points = sum(item["points"] for item in extra_indicators)
+    score = min(score + extra_points, 100)
 
     if score >= 60:
         level = "High"
@@ -116,7 +175,6 @@ def analyze_text(text: str) -> dict:
         level = "Low"
 
     # Scam type = the category with the most points
-    category_points = {}
     for rule in matched:
         if rule["category"]:
             category_points[rule["category"]] = (
@@ -127,8 +185,10 @@ def analyze_text(text: str) -> dict:
     else:
         category = "No clear scam pattern"
 
-    if matched:
-        explanation = f"We found {len(matched)} warning sign(s) in this message."
+    indicators = [{"label": r["label"], "points": r["points"]} for r in matched] + extra_indicators
+
+    if indicators:
+        explanation = f"We found {len(indicators)} warning sign(s) in this message."
     else:
         explanation = "We did not find known warning signs in this message."
 
@@ -136,14 +196,17 @@ def analyze_text(text: str) -> dict:
         "risk_score": score,
         "risk_level": level,
         "category": category,
-        "indicators": [{"label": r["label"], "points": r["points"]} for r in matched],
+        "indicators": indicators,
         "explanation": explanation,
         "next_steps": NEXT_STEPS[level],
         "method": "rule-based prototype (not AI yet)",
     }
 
-
 # Analyze suspicious text
 @router.post("")
 def analyze(request: AnalysisRequest):
-    return analyze_text(request.text)
+    return analyze_text(text=request.text,
+        channel=request.channel,
+        sender_number=request.sender_number,
+        suspicious_url=request.suspicious_url,
+        )
