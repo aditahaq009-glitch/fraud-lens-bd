@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import TopNav from "../components/TopNav";
+import AuthGuard from "../components/AuthGuard";
 
 const API_URL = "http://127.0.0.1:8000";
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB, same limit as the backend
@@ -15,11 +16,13 @@ function readError(data, fallback) {
 }
 
 async function uploadFile(file) {
+  const token = sessionStorage.getItem("access_token");
   const body = new FormData();
   body.append("file", file);
 
   const res = await fetch(`${API_URL}/evidence/upload`, {
     method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
     body,
   });
   const data = await res.json();
@@ -28,7 +31,7 @@ async function uploadFile(file) {
   return data.filename;
 }
 
-export default function ProductReportPage() {
+function ProductReportContent() {
   const [advertisedFile, setAdvertisedFile] = useState(null);
   const [deliveredFile, setDeliveredFile] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -90,9 +93,13 @@ export default function ProductReportPage() {
       };
 
       // Step 3: save it with the existing report API
+            const token = sessionStorage.getItem("access_token");
       const res = await fetch(`${API_URL}/reports`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify(payload),
       });
       const data = await res.json();
@@ -378,5 +385,13 @@ export default function ProductReportPage() {
         </div>
       </section>
     </main>
+  );
+}
+
+export default function ProductReportPage() {
+  return (
+    <AuthGuard>
+      <ProductReportContent />
+    </AuthGuard>
   );
 }
