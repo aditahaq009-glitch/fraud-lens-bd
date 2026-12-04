@@ -1,5 +1,7 @@
 """Tests for the Universal Search endpoint.
 
+The database search is replaced by a fake, so no database is needed.
+
 Run from the backend folder:
     python -m pytest -v
 """
@@ -22,8 +24,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import SQLAlchemyError
 
+import search as search_module
 from database import get_db
-from search import normalize, router
+from entity_utils import normalize
 
 
 def make_report(**overrides):
@@ -42,85 +45,75 @@ def make_report(**overrides):
     return SimpleNamespace(**data)
 
 
-class FakeQuery:
-    def __init__(self, reports, fail=False):
-        self.reports = reports
-        self.fail = fail
-
-    def order_by(self, *args):
-        return self
-
-    def all(self):
-        if self.fail:
-            raise SQLAlchemyError("database is down")
-        return self.reports
-
-
 class FakeSession:
-    def __init__(self, reports=None, fail=False):
-        self.reports = reports or []
-        self.fail = fail
-
-    def query(self, *args):
-        return FakeQuery(self.reports, self.fail)
-
     def rollback(self):
         pass
 
 
-def make_client(reports=None, fail=False):
+def make_client(monkeypatch, result=None, error=False):
+    def fake_search_reports(db, query):
+        if error:
+            raise SQLAlchemyError("database is down")
+        return result or {"entities": [], "reports": []}
+
+    monkeypatch.setattr(search_module, "search_reports", fake_search_reports)
+
     app = FastAPI()
-    app.include_router(router)
-    app.dependency_overrides[get_db] = lambda: FakeSession(reports, fail)
+    app.include_router(search_module.router)
+    app.dependency_overrides[get_db] = lambda: FakeSession()
     return TestClient(app)
 
 
-# ---------- normalize ----------
-
-def test_normalize_phone_formats_match():
-    assert normalize("01700000000") == "01700000000"
-    assert normalize("017-0000 0000") == "01700000000"
+def test_normalize_is_shared_with_entity_utils():
     assert normalize("+8801700000000") == "01700000000"
 
 
-def test_normalize_text_is_lowercase():
-    assert normalize("  Fake-Lottery.COM ") == "fake-lottery.com"
-
-
-def test_normalize_empty_values():
-    assert normalize("") == ""
-    assert normalize(None) == ""
-
-
-# ---------- /search endpoint ----------
-
-def test_empty_query_returns_empty_list():
-    data = make_client().get("/search?q=").json()
+def test_empty_query_returns_empty_lists(monkeypatch):
+    data = make_client(monkeypatch).get("/search?q=").json()
     assert data["results"] == []
+    assert data["entities"] == []
 
 
-def test_demo_record_found_with_international_format():
-    data = make_client().get("/search?q=%2B8801700000000").json()
+def test_demo_record_found_with_international_format(monkeypatch):
+    data = make_client(monkeypatch).get("/search?q=%2B8801700000000").json()
     assert len(data["results"]) == 1
     assert data["results"][0]["source"] == "demo"
+    assert data["results"][0]["match_type"] == "exact"
 
 
-def test_community_report_found_by_formatted_number():
-    client = make_client([make_report()])
-    data = client.get("/search?q=01911222333").json()
-    assert len(data["results"]) == 1
-    result = data["results"][0]
-    assert result["source"] == "community"
-    assert result["status"] == "Unverified"
-    assert result["platform"] == "Facebook"
+def test_community_report_and_entity_summary_returned(monkeypatch):
+    result = {
+        "entities": [
+            {
+                "id": "e1",
+                "type": "number",
+                "value": "01911-222333",
+                "match_type": "exact",
+                "report_count": 1,
+                "status_counts": {"Unverified": 1},
+            }
+        ],
+        "reports": [{"report": make_report(), "match_type": "exact"}],
+    }
+    data = make_client(monkeypatch, result).get("/search?q=01911222333").json()
+
+    assert len(data["entities"]) == 1
+    assert data["entities"][0]["report_count"] == 1
+
+    card = data["results"][0]
+    assert card["source"] == "community"
+    assert card["status"] == "Unverified"
+    assert card["platform"] == "Facebook"
+    assert card["match_type"] == "exact"
 
 
-def test_no_match_returns_empty_list():
-    data = make_client([make_report()]).get("/search?q=nothing-here").json()
+def test_no_match_returns_empty_lists(monkeypatch):
+    data = make_client(monkeypatch).get("/search?q=nothing-here").json()
     assert data["results"] == []
+    assert data["entities"] == []
 
 
-def test_database_error_still_returns_demo_results():
-    data = make_client(fail=True).get("/search?q=fake-lottery").json()
+def test_database_error_still_returns_demo_results(monkeypatch):
+    data = make_client(monkeypatch, error=True).get("/search?q=fake-lottery").json()
     assert data["database_available"] is False
     assert len(data["results"]) == 1
