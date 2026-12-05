@@ -12,6 +12,13 @@ function statusStyle(status = "") {
   return "bg-[#f8ecd2] text-[#8a6212]";
 }
 
+const MATCH_LABELS = {
+  exact: "Exact match",
+  partial: "Partial match",
+  fuzzy: "Similar spelling",
+  keyword: "Keyword match",
+};
+
 function formatDate(value) {
   if (!value) return null;
   const date = new Date(value);
@@ -43,9 +50,12 @@ export default function ResultCard({ item }) {
 
       <div className="flex flex-wrap items-center gap-3 mt-2 text-xs text-[#71817d]">
         <span>{item.category}</span>
-        <span className="tracking-[2px] font-bold text-[#d76b42]">
+                <span className="tracking-[2px] font-bold text-[#d76b42]">
           {isDemo ? "DEMO DATA" : "COMMUNITY REPORT"}
         </span>
+        {item.match_type && (
+          <span className="text-[#66766f]">{MATCH_LABELS[item.match_type]}</span>
+        )}
       </div>
 
       <button

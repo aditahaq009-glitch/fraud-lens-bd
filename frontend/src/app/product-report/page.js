@@ -93,7 +93,7 @@ function ProductReportContent() {
       };
 
       // Step 3: save it with the existing report API
-            const token = sessionStorage.getItem("access_token");
+      const token = sessionStorage.getItem("access_token");
       const res = await fetch(`${API_URL}/reports`, {
         method: "POST",
         headers: {

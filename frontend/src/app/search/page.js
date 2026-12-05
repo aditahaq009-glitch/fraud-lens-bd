@@ -9,10 +9,30 @@ const API_URL = "http://127.0.0.1:8000";
 // Quick examples so the demo is fast (these match the demo records)
 const EXAMPLES = ["01700000000", "+8801700000000", "fake-lottery.com"];
 
+const ENTITY_LABELS = {
+  number: "Phone / wallet number",
+  domain: "Website / domain",
+  name: "Seller / page name",
+};
+
+const MATCH_LABELS = {
+  exact: "exact match",
+  partial: "partial match",
+  fuzzy: "similar spelling",
+};
+
+function statusText(counts) {
+  const parts = Object.entries(counts || {}).map(
+    ([status, count]) => `${count} ${status.toLowerCase()}`
+  );
+  return parts.length ? parts.join(", ") : "no reports";
+}
+
 export default function SearchPage() {
   const [query, setQuery] = useState("");
   const [searchedFor, setSearchedFor] = useState("");
   const [results, setResults] = useState([]);
+  const [entities, setEntities] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [dbWarning, setDbWarning] = useState(false);
@@ -36,12 +56,14 @@ export default function SearchPage() {
 
       const data = await res.json();
       setResults(Array.isArray(data.results) ? data.results : []);
+      setEntities(Array.isArray(data.entities) ? data.entities : []);
       setDbWarning(data.database_available === false);
       setSearchedFor(term);
     } catch (err) {
       console.error("Search error:", err);
       setError("Unable to reach the search server. Please try again later.");
       setResults([]);
+      setEntities([]);
       setSearchedFor("");
     } finally {
       setLoading(false);
@@ -75,9 +97,9 @@ export default function SearchPage() {
           <span className="text-[#d76b42] italic font-normal"> you pay.</span>
         </h1>
         <p className="mt-5 max-w-xl text-[#66766f] leading-7 text-sm">
-          Search a phone number, website, seller or page name, or a scam
-          category. Phone numbers work in any format, like 017-0000 0000 or
-          +8801700000000.
+          Search a phone or wallet number, website, or seller / page name.
+          Numbers work in any format, like 017-0000 0000 or +8801700000000.
+          Names and websites also match similar spellings.
         </p>
 
         <form onSubmit={handleSearch} className="flex gap-3 mt-8">
@@ -126,6 +148,33 @@ export default function SearchPage() {
 
         {!error && !loading && searchedFor && (
           <div className="mt-8 space-y-4">
+            {entities.length > 0 && (
+              <div className="bg-white border border-[#e0e3dc] p-5">
+                <p className="text-[10px] tracking-[2px] font-bold text-[#d76b42]">
+                  MATCHED IN THE REGISTRY
+                </p>
+                {entities.map((entity) => (
+                  <div
+                    key={entity.id}
+                    className="mt-3 flex flex-wrap justify-between gap-2 text-sm"
+                  >
+                    <span>
+                      <strong className="break-all">{entity.value}</strong>{" "}
+                      <span className="text-xs text-[#71817d]">
+                        ({ENTITY_LABELS[entity.type] || entity.type})
+                      </span>
+                    </span>
+                    <span className="text-xs text-[#66766f]">
+                      {entity.report_count} report
+                      {entity.report_count === 1 ? "" : "s"}:{" "}
+                      {statusText(entity.status_counts)} ·{" "}
+                      {MATCH_LABELS[entity.match_type]}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
             <p className="text-sm font-semibold">
               {results.length} result{results.length === 1 ? "" : "s"} for
               “{searchedFor}”
