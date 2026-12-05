@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import TopNav from "../components/TopNav";
+import AuthGuard from "../components/AuthGuard";
 
 const API_URL = "http://127.0.0.1:8000";
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB, same limit as the backend
@@ -30,7 +31,7 @@ async function uploadFile(file) {
   return data.filename;
 }
 
-export default function ProductReportPage() {
+function ProductReportContent() {
   const [advertisedFile, setAdvertisedFile] = useState(null);
   const [deliveredFile, setDeliveredFile] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -384,5 +385,13 @@ export default function ProductReportPage() {
         </div>
       </section>
     </main>
+  );
+}
+
+export default function ProductReportPage() {
+  return (
+    <AuthGuard>
+      <ProductReportContent />
+    </AuthGuard>
   );
 }
