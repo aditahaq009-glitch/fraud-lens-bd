@@ -10,6 +10,8 @@ const LINKS = [
   { href: "/search", label: "Search" },
   { href: "/registry", label: "Registry" },
   { href: "/dashboard", label: "Dashboard" },
+  { href: "/campaigns", label: "Campaigns" },
+  { href: "/alerts", label: "Alerts" },
   { href: "/product-report", label: "Product vs Reality" },
   { href: "/report", label: "Report" },
   { href: "/community", label: "Community" },

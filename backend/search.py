@@ -5,10 +5,15 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from database import get_db
+from campaigns import router as campaigns_router
 from entity_service import search_reports
 from entity_utils import normalize
 
 router = APIRouter()
+
+# Campaign graph and alert endpoints (/campaigns, /alerts) are served
+# through this router so shared files such as main.py stay untouched.
+router.include_router(campaigns_router)
 
 # Mock dataset for demonstration (clearly marked as demo data)
 MOCK_DATABASE = [
