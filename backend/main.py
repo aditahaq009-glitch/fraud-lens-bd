@@ -1,5 +1,5 @@
 
-from fastapi import FastAPI, Depends
+from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
@@ -9,6 +9,7 @@ from uploads import router as uploads_router
 
 from database import get_db, Base, engine
 from models import ScamReport
+from evidence_models import Evidence
 from auth import router as auth_router, get_current_user
 from auth_models import User
 from schemas import ReportCreate, ReportResponse
@@ -55,11 +56,23 @@ def create_report(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    # Validate evidence ownership
+    for filename in report.evidence_files:
+        evidence = db.query(Evidence).filter(
+            Evidence.filename == filename,
+            Evidence.user_id == current_user.id
+        ).first()
+
+        if not evidence:
+            raise HTTPException(
+                status_code=403,
+                detail="Invalid evidence or evidence does not belong to you."
+            )
 
     new_report = ScamReport(
-    **report.model_dump(),
-    user_id=current_user.id,
-    status="Unverified"
+        **report.model_dump(),
+        user_id=current_user.id,
+        status="Unverified"
     )
 
     db.add(new_report)
@@ -74,7 +87,6 @@ def create_report(
         "message": "Report submitted successfully",
         "report": report_data
     }
-
 
 # Retrieve all scam reports from PostgreSQL
 @app.get("/reports")
