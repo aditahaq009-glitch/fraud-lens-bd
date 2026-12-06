@@ -86,3 +86,41 @@ class ReporterTrustResponse(BaseModel):
     verified_reports: int
     dismissed_reports: int
     pending_reports: int
+
+class DisputeCreate(BaseModel):
+    dispute_type: Literal["Dispute", "Appeal"]
+
+    reason: str = Field(
+        min_length=10,
+        max_length=2000,
+    )
+
+    evidence_files: list[str] = Field(
+        min_length=1,
+        max_length=5,
+    )
+
+
+class DisputeResolve(BaseModel):
+    decision: Literal["Accepted", "Rejected"]
+
+    reason: str = Field(
+        min_length=10,
+        max_length=2000,
+    )
+
+
+class DisputeResponse(BaseModel):
+    id: UUID
+    report_id: UUID
+    user_id: UUID
+    dispute_type: str
+    reason: str
+    previous_report_status: str
+    status: str
+    moderator_id: UUID | None = None
+    resolution_reason: str | None = None
+    created_at: datetime
+    resolved_at: datetime | None = None
+
+    model_config = {"from_attributes": True}
