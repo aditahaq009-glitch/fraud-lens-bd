@@ -48,7 +48,11 @@ export default function LoginPage() {
       sessionStorage.setItem("access_token", data.access_token);
       sessionStorage.setItem("user", JSON.stringify(data.user));
 
-      router.push("/");
+      if (data.user?.role === "moderator") {
+  router.push("/moderation");
+} else {
+  router.push("/");
+}
     } catch {
       setMessage("Unable to connect to the server. Please try again.");
     } finally {

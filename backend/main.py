@@ -14,7 +14,7 @@ from auth import router as auth_router, get_current_user
 from auth_models import User
 from schemas import ReportCreate, ReportResponse
 from verification import router as verification_router
-
+from moderation import router as moderation_router
 app = FastAPI(title="Fraud Lens BD API")
 
 
@@ -37,6 +37,7 @@ app.include_router(search_router)
 app.include_router(uploads_router)
 app.include_router(auth_router)
 app.include_router(verification_router)
+app.include_router(moderation_router)
 # Create database tables
 @app.on_event("startup")
 def create_tables():
