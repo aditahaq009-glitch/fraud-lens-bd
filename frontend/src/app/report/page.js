@@ -7,6 +7,7 @@ import AuthGuard from "../components/AuthGuard";
 
 export default function ReportPage() {
   const [files, setFiles] = useState([]);
+  const [shareEvidence, setShareEvidence] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [reportId, setReportId] = useState("");
   
@@ -59,6 +60,7 @@ async function handleSubmit(e) {
         ? Number(formData.get("amount_bdt"))
         : null,
       evidence_files: uploadedFiles,
+      share_evidence: shareEvidence,
     };
 
     // Step 3: Save report in PostgreSQL
@@ -309,6 +311,35 @@ async function handleSubmit(e) {
                 </div>
               )}
             </div>
+            {/* Evidence sharing permission */}
+<div className="mt-6 bg-[#f3f5ef] border border-[#dce1da] p-5">
+  <label className="flex items-start gap-3 cursor-pointer">
+    <input
+      type="checkbox"
+      checked={shareEvidence}
+      onChange={(e) => setShareEvidence(e.target.checked)}
+      className="mt-1 accent-[#d76b42]"
+    />
+
+    <div>
+      <p className="text-sm font-semibold">
+        Share evidence with community reviewers
+      </p>
+
+      <p className="text-xs text-[#69776e] leading-6 mt-2">
+        Allow registered users to inspect your attached
+        evidence for community verification.
+        Remove sensitive personal information, passwords,
+        OTPs and private financial details before sharing.
+      </p>
+
+      <p className="text-xs text-[#a65c36] mt-2">
+        If unchecked, evidence remains accessible only
+        to you and moderators.
+      </p>
+    </div>
+  </label>
+</div>
 
             {/* Privacy and submit */}
             <div className="border-t border-[#e9ebe6] mt-10 pt-7">

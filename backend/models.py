@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy import (
     Column, String, Text, Float, DateTime, JSON,
-    ForeignKey, UniqueConstraint
+    ForeignKey, UniqueConstraint, Boolean
 )
 from sqlalchemy.dialects.postgresql import UUID
 
@@ -31,7 +31,12 @@ class ScamReport(Base):
     amount_bdt = Column(Float, nullable=True)
 
     evidence_files = Column(JSON, nullable=False, default=list)
-
+    share_evidence = Column(
+    Boolean,
+    nullable=False,
+    default=False,
+    server_default="false"
+    )
     status = Column(String(30), default="Unverified", nullable=False)
 
     created_at = Column(
@@ -60,6 +65,11 @@ class VerificationVote(Base):
 
     vote_type = Column(String(20), nullable=False)
 
+    evidence_files = Column(
+    JSON,
+    nullable=False,
+    default=list
+    )
     created_at = Column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),

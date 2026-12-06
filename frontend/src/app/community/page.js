@@ -13,7 +13,9 @@ export default function CommunityPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(null);
-
+  const [evidence, setEvidence] = useState({});
+  const [evidenceLoading, setEvidenceLoading] = useState({});
+  const [voteFiles, setVoteFiles] = useState({});
   async function loadVotes(reportId) {
     const response = await fetch(
       `${API}/reports/${reportId}/votes`
@@ -55,67 +57,228 @@ export default function CommunityPage() {
     loadReports();
   }, []);
 
-  async function submitVote(reportId, voteType) {
-    const token = sessionStorage.getItem("access_token");
+  async function loadEvidence(reportId) {
+  const token = sessionStorage.getItem("access_token");
 
-    if (!token) {
+  if (!token) {
+    window.location.href = "/login";
+    return;
+  }
+
+  setEvidenceLoading((previous) => ({
+    ...previous,
+    [reportId]: true,
+  }));
+
+  try {
+    const response = await fetch(
+      `${API}/reports/${reportId}/evidence`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        cache: "no-store",
+      }
+    );
+
+    if (response.status === 401) {
       window.location.href = "/login";
       return;
     }
 
-    setPending(reportId);
+    const data = await response.json();
 
-    try {
-      const response = await fetch(
-        `${API}/reports/${reportId}/vote`,
+    if (!response.ok) {
+      throw new Error(data.detail || "Could not load evidence.");
+    }
+
+    setEvidence((previous) => ({
+      ...previous,
+      [reportId]: data.evidence,
+    }));
+  } catch (err) {
+    alert(err.message);
+  } finally {
+    setEvidenceLoading((previous) => ({
+      ...previous,
+      [reportId]: false,
+    }));
+  }
+}
+
+async function downloadEvidence(reportId, evidenceId) {
+  const token = sessionStorage.getItem("access_token");
+
+  if (!token) {
+    window.location.href = "/login";
+    return;
+  }
+
+  try {
+    const response = await fetch(
+      `${API}/reports/${reportId}/evidence/${evidenceId}`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        cache: "no-store",
+      }
+    );
+
+    if (response.status === 401) {
+      window.location.href = "/login";
+      return;
+    }
+
+    if (!response.ok) {
+      throw new Error("Evidence is unavailable or access is denied.");
+    }
+
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+
+    const extensions = {
+      "image/png": ".png",
+      "image/jpeg": ".jpg",
+      "application/pdf": ".pdf",
+    };
+
+    const link = document.createElement("a");
+    link.href = url;
+    link.download =
+      `evidence-${evidenceId}${extensions[blob.type] || ""}`;
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+  async function submitVote(reportId, voteType) {
+  const token = sessionStorage.getItem("access_token");
+
+  if (!token) {
+    window.location.href = "/login";
+    return;
+  }
+
+  const selectedFiles = voteFiles[reportId] || [];
+
+  if (selectedFiles.length === 0) {
+    setMessages((previous) => ({
+      ...previous,
+      [reportId]: {
+        text: "Please attach supporting evidence before voting.",
+        success: false,
+      },
+    }));
+    return;
+  }
+
+  setPending(reportId);
+  setMessages((previous) => ({
+  ...previous,
+  [reportId]: null,
+}));
+
+  try {
+    const uploadedFiles = [];
+
+    // Upload supporting evidence
+    for (const file of selectedFiles) {
+      const uploadData = new FormData();
+      uploadData.append("file", file);
+
+      const uploadResponse = await fetch(
+        `${API}/evidence/upload`,
         {
           method: "POST",
           headers: {
-            "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify({
-            vote_type: voteType,
-          }),
+          body: uploadData,
         }
       );
 
-      const data = await response.json();
-
-      if (response.status === 401) {
+      if (uploadResponse.status === 401) {
         window.location.href = "/login";
         return;
       }
 
-      if (!response.ok) {
+      const uploadResult = await uploadResponse.json();
+
+      if (!uploadResponse.ok) {
         throw new Error(
-          typeof data.detail === "string"
-            ? data.detail
-            : "Voting failed."
+          uploadResult.detail || "Evidence upload failed."
         );
       }
 
-      setMessages((previous) => ({
-        ...previous,
-        [reportId]: {
-          text: "Your vote has been recorded.",
-          success: true,
-        },
-      }));
-
-      await loadVotes(reportId);
-    } catch (err) {
-      setMessages((previous) => ({
-        ...previous,
-        [reportId]: {
-          text: err.message,
-          success: false,
-        },
-      }));
-    } finally {
-      setPending(null);
+      uploadedFiles.push(uploadResult.filename);
     }
+
+    // Submit evidence-backed vote
+    const response = await fetch(
+      `${API}/reports/${reportId}/vote`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          vote_type: voteType,
+          evidence_files: uploadedFiles,
+        }),
+      }
+    );
+
+    const data = await response.json();
+
+    if (response.status === 401) {
+      window.location.href = "/login";
+      return;
+    }
+
+    if (!response.ok) {
+      throw new Error(
+        typeof data.detail === "string"
+          ? data.detail
+          : "Voting failed."
+      );
+    }
+
+    setMessages((previous) => ({
+      ...previous,
+      [reportId]: {
+        text: "Your evidence-backed vote has been recorded.",
+        success: true,
+      },
+    }));
+
+    setVoteFiles((previous) => ({
+      ...previous,
+      [reportId]: [],
+    }));
+
+    await loadVotes(reportId);
+
+  } catch (err) {
+    setMessages((previous) => ({
+      ...previous,
+      [reportId]: {
+        text: err.message,
+        success: false,
+      },
+    }));
+  } finally {
+    setPending(null);
   }
+}
+
 
   return (
     <main className="min-h-screen bg-[#f3f2ec] text-[#172b35]">
@@ -239,6 +402,78 @@ export default function CommunityPage() {
                 {new Date(report.created_at).toLocaleDateString()}
               </p>
 
+              {/* Supporting evidence */}
+<div className="border-t border-[#e9ebe6] pt-5 mb-5">
+  <p className="text-[10px] tracking-[2px] text-[#d76b42] font-bold">
+    SUPPORTING EVIDENCE
+  </p>
+
+  {report.share_evidence ? (
+    <>
+      <p className="text-xs text-[#69776e] mt-2 leading-6">
+        The reporter has permitted community evidence review.
+      </p>
+
+      <button
+        type="button"
+        disabled={evidenceLoading[report.id]}
+        onClick={() => loadEvidence(report.id)}
+        className="w-full mt-3 border border-[#173b43] text-[#173b43] p-3 text-xs font-semibold hover:bg-[#f3f5ef] disabled:opacity-50"
+      >
+        {evidenceLoading[report.id]
+          ? "Loading evidence..."
+          : "Review supporting evidence"}
+      </button>
+
+      {evidence[report.id]?.length === 0 && (
+        <p className="text-xs text-[#84918a] mt-3">
+          No supporting files are available.
+        </p>
+      )}
+
+      {evidence[report.id]?.map((item, index) => (
+        <div
+          key={item.id}
+          className="flex items-center justify-between gap-3 bg-[#f3f5ef] p-3 mt-2"
+        >
+          <div>
+            <p className="text-xs font-semibold">
+              Evidence {index + 1}
+            </p>
+
+            <p className="text-[10px] text-[#84918a] mt-1">
+              {item.content_type} ·{" "}
+              {(item.file_size / 1024).toFixed(1)} KB
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              downloadEvidence(report.id, item.id)
+            }
+            className="text-xs font-semibold text-[#d76b42] hover:underline"
+          >
+            Download
+          </button>
+        </div>
+      ))}
+    </>
+  ) : (
+    <div className="bg-[#f3f5ef] p-3 mt-3">
+      <p className="text-xs font-semibold">
+        Evidence not publicly shared
+      </p>
+
+      <p className="text-[11px] text-[#84918a] mt-1">
+        Any attached private evidence is available only
+        to its owner and moderators.
+      </p>
+    </div>
+  )}
+</div>
+
+
               {/* Voting area */}
               <div className="border-t border-[#e9ebe6] pt-5 mt-auto">
                 <p className="text-[10px] tracking-[2px] text-[#d76b42] font-bold">
@@ -248,6 +483,64 @@ export default function CommunityPage() {
                 <p className="text-sm font-semibold mt-2 mb-4">
                   How credible is this report?
                 </p>
+                <div className="bg-[#f3f5ef] border border-[#dce1da] p-4 mb-4">
+  <p className="text-xs font-semibold mb-2">
+    Attach supporting evidence *
+  </p>
+
+  <p className="text-[11px] text-[#69776e] leading-5 mb-3">
+    Support your assessment with relevant screenshots
+    or documents. Your voting evidence is private
+    and accessible to moderators.
+  </p>
+
+  <input
+     key={`${report.id}-${votes[report.id]?.total_votes ?? 0}`}
+    type="file"
+    multiple
+    accept="image/png,image/jpeg,application/pdf"
+    disabled={pending !== null}
+    onChange={(e) => {
+      const files = Array.from(e.target.files || []);
+
+      if (files.length > 5) {
+        alert("You can attach a maximum of 5 files.");
+        e.target.value = "";
+        setVoteFiles((previous) => ({
+          ...previous,
+          [report.id]: [],
+        }));
+        return;
+      }
+
+      if (files.some((file) => file.size > 5 * 1024 * 1024)) {
+        alert("Each file must be 5 MB or smaller.");
+        e.target.value = "";
+        setVoteFiles((previous) => ({
+          ...previous,
+          [report.id]: [],
+        }));
+        return;
+      }
+
+      setVoteFiles((previous) => ({
+        ...previous,
+        [report.id]: files,
+      }));
+    }}
+    className="w-full text-xs text-[#69776e] file:mr-3 file:border-0 file:bg-[#173b43] file:text-white file:p-2 file:cursor-pointer"
+  />
+
+  <p className="text-[10px] text-[#84918a] mt-2">
+    PNG, JPG, PDF · Maximum 5 files · 5 MB per file
+  </p>
+
+  {voteFiles[report.id]?.length > 0 && (
+    <p className="text-xs text-[#315d3d] mt-3">
+      {voteFiles[report.id].length} file(s) selected
+    </p>
+  )}
+</div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <button
