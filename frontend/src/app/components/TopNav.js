@@ -1,9 +1,10 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
+
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
 const LINKS = [
   { href: "/", label: "Home" },
@@ -18,32 +19,71 @@ const LINKS = [
   { href: "/analysis", label: "Analyze" },
 ];
 
+function clearSession() {
+  sessionStorage.removeItem("access_token");
+  sessionStorage.removeItem("user");
+}
+
 export default function TopNav({ active }) {
-  const router = useRouter();
   const [user, setUser] = useState(null);
   const [checked, setChecked] = useState(false);
 
   useEffect(() => {
+    let live = true;
+
     const token = sessionStorage.getItem("access_token");
     const storedUser = sessionStorage.getItem("user");
 
     if (token && storedUser) {
+      let parsed = null;
+
       try {
-        setUser(JSON.parse(storedUser));
+        parsed = JSON.parse(storedUser);
       } catch {
-        sessionStorage.removeItem("access_token");
-        sessionStorage.removeItem("user");
+        clearSession();
       }
+
+      if (parsed) {
+        setUser(parsed);
+
+        // Drop the session shown in the nav if the token has expired.
+        fetch(`${API_URL}/auth/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+          .then((response) => {
+            if (response.status === 401 && live) {
+              clearSession();
+              setUser(null);
+            }
+          })
+          .catch(() => {});
+      }
+    } else if (token || storedUser) {
+      clearSession();
     }
 
     setChecked(true);
+
+    // Back/forward cache: a page restored after logout must not show a user.
+    function handlePageShow(event) {
+      if (event.persisted && !sessionStorage.getItem("access_token")) {
+        setUser(null);
+      }
+    }
+
+    window.addEventListener("pageshow", handlePageShow);
+
+    return () => {
+      live = false;
+      window.removeEventListener("pageshow", handlePageShow);
+    };
   }, []);
 
   function handleLogout() {
-    sessionStorage.removeItem("access_token");
-    sessionStorage.removeItem("user");
+    clearSession();
     setUser(null);
-    router.push("/");
+    // Full navigation cancels in-flight requests and resets all page state.
+    window.location.replace("/");
   }
 
   return (
@@ -83,7 +123,6 @@ export default function TopNav({ active }) {
 
             {user ? (
               <>
-
                 {user.role === "moderator" && (
                   <Link
                     href="/moderation"
@@ -97,9 +136,27 @@ export default function TopNav({ active }) {
                   </Link>
                 )}
 
-                <span className="font-semibold text-[#173b43]">
+                <Link
+                  href="/notifications"
+                  className={
+                    active === "/notifications"
+                      ? "text-[#d76b42] font-semibold"
+                      : "hover:text-[#d76b42]"
+                  }
+                >
+                  Notifications
+                </Link>
+
+                <Link
+                  href="/profile"
+                  className={
+                    active === "/profile"
+                      ? "text-[#d76b42] font-semibold"
+                      : "font-semibold text-[#173b43] hover:text-[#d76b42]"
+                  }
+                >
                   Hi, {user.full_name}
-                </span>
+                </Link>
 
                 <button
                   onClick={handleLogout}
