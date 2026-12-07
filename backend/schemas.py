@@ -16,7 +16,7 @@ class ReportCreate(BaseModel):
     amount_bdt: Optional[float] = Field(default=None, ge=0)
 
     evidence_files: list[str] = Field(default_factory=list)
-
+    share_evidence: bool = False
 
 class ReportResponse(BaseModel):
     id: UUID
@@ -27,12 +27,19 @@ class ReportResponse(BaseModel):
     description: str
     amount_bdt: Optional[float] = None
     status: str
+    share_evidence: bool = False
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
 
 class VoteCreate(BaseModel):
     vote_type: Literal["credible", "suspicious"]
+
+    evidence_files: list[str] = Field(
+        ...,
+        min_length=1,
+        max_length=5
+    )
 
 
 class VoteResponse(BaseModel):

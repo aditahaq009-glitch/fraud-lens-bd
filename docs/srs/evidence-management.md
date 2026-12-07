@@ -63,11 +63,11 @@ and secure access.
 
 ## 6. Access Control
 
-| Actor | Upload | Retrieve Own | Retrieve Others |
-|---|---|---|---|
-| Guest | No | No | No |
-| Registered User | Yes | Yes | No |
-| Moderator | Yes | Yes | Yes |
+| Actor | Upload | Retrieve Own | Retrieve Shared | Retrieve Others' Private |
+|---|---|---|---|---|
+| Guest | No | No | No | No |
+| Registered User | Yes | Yes | Yes | No |
+| Moderator | Yes | Yes | Yes | Yes |
 
 ## 7. Requirements Traceability Matrix
 
@@ -92,11 +92,13 @@ and secure access.
 ## 8. Current Limitations
 
 - Legacy evidence files lack ownership metadata.
-- Community access to raw evidence is restricted.
 - Automated database integration tests are pending.
 - JPG and PDF acceptance require additional tests.
 - Unauthenticated upload rejection requires a test.
-- Evidence-backed voting will be implemented separately.
+- Community evidence access requires explicit sharing
+  consent and authentication.
+- Automatic sensitive-information redaction is pending.
+- Failed voting attempts may leave unused evidence files.
 
 ## 9. Testing Reference
 
@@ -104,3 +106,15 @@ See [Evidence Testing Report](../testing/evidence-test-report.md).
 
 All 13 evidence management tests passed on
 5 December 2026.
+## 10. Community Verification Extension
+
+Updated: 6 December 2026.
+
+Evidence management now supports consent-based community
+evidence sharing and evidence-backed voting.
+
+See:
+- [Community Verification SRS](community-verification.md)
+- [Community Verification Testing Report](../testing/community-verification-test-report.md)
+
+Latest regression results: 97 tests passed, 0 failed.
