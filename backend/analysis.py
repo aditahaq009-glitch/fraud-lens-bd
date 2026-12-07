@@ -1,7 +1,17 @@
+from datetime import datetime
 import re
-from typing import Optional
-from fastapi import APIRouter
-from pydantic import BaseModel, Field
+from typing import List, Optional
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Header
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.orm import Session
+
+from analysis_models import AnalysisRecord
+from auth import get_current_user
+from auth_models import User
+from auth_utils import decode_access_token
+from database import get_db
 
 router = APIRouter(prefix="/analysis", tags=["Scam Analysis"])
 
@@ -13,8 +23,21 @@ class AnalysisRequest(BaseModel):
     suspicious_url: Optional[str] = Field(default=None, max_length=500)
 
 
+class AnalysisHistoryItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    text: str
+    channel: Optional[str] = None
+    risk_score: int
+    risk_level: str
+    category: str
+    created_at: datetime
+
+
 # A job word must be present for job-fee rules to count
 JOB_WORDS = [r"\bjob\b", r"\bhiring\b", r"\bvacancy\b", r"চাকরি", r"চাকুরি", r"নিয়োগ"]
+
 # Each rule has: what we look for, points to add, and which scam type it points to.
 RULES = [
     {
@@ -35,7 +58,7 @@ RULES = [
         "category": "Prize or lottery scam",
         "patterns": [r"\blottery\b", r"\bwinner\b", r"\byou (have )?won\b", r"\bprize\b", r"লটারি", r"পুরস্কার"],
     },
-        {
+    {
         "label": "Job offer asking for a fee or advance payment",
         "points": 30,
         "category": "Job offer scam",
@@ -202,11 +225,68 @@ def analyze_text(
         "method": "rule-based prototype (not AI yet)",
     }
 
-# Analyze suspicious text
+
+def _get_optional_user(
+    authorization: Optional[str] = Header(default=None),
+    db: Session = Depends(get_db),
+) -> Optional[User]:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        return None
+    token = authorization.split(" ", 1)[1].strip()
+    if not token:
+        return None
+    try:
+        payload = decode_access_token(token)
+        user_id = payload.get("sub")
+        if not user_id:
+            return None
+        return db.query(User).filter(User.id == UUID(user_id)).first()
+    except Exception:
+        return None
+
+
 @router.post("")
-def analyze(request: AnalysisRequest):
-    return analyze_text(text=request.text,
+def analyze(
+    request: AnalysisRequest,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(_get_optional_user),
+):
+    combined_text = (
+        f"{request.text} {request.suspicious_url}".strip()
+        if request.suspicious_url
+        else request.text
+    )
+    result = analyze_text(
+        text=combined_text,
         channel=request.channel,
         sender_number=request.sender_number,
         suspicious_url=request.suspicious_url,
+    )
+
+    if current_user is not None:
+        record = AnalysisRecord(
+            user_id=current_user.id,
+            text=request.text,
+            channel=request.channel,
+            risk_score=result["risk_score"],
+            risk_level=result["risk_level"],
+            category=result["category"],
         )
+        db.add(record)
+        db.commit()
+        db.refresh(record)
+
+    return result
+
+
+@router.get("/history", response_model=List[AnalysisHistoryItem])
+def get_analysis_history(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return (
+        db.query(AnalysisRecord)
+        .filter(AnalysisRecord.user_id == current_user.id)
+        .order_by(AnalysisRecord.created_at.desc(), AnalysisRecord.id.desc())
+        .all()
+    )
