@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import TopNav from "../components/TopNav";
+import DisputeForm from "../components/DisputeForm";
 
 const API = "http://127.0.0.1:8000";
 
@@ -16,6 +17,20 @@ export default function CommunityPage() {
   const [evidence, setEvidence] = useState({});
   const [evidenceLoading, setEvidenceLoading] = useState({});
   const [voteFiles, setVoteFiles] = useState({});
+  const [activeDispute, setActiveDispute] = useState(null);
+  function handleDisputeSuccess(reportId) {
+  setReports((previous) =>
+    previous.map((report) =>
+      report.id === reportId
+        ? { ...report, status: "Disputed" }
+        : report
+    )
+  );
+
+  setActiveDispute(null);
+
+  alert("Your dispute has been submitted for moderator review.");
+}
   async function loadVotes(reportId) {
     const response = await fetch(
       `${API}/reports/${reportId}/votes`
@@ -473,6 +488,58 @@ async function downloadEvidence(reportId, evidenceId) {
   )}
 </div>
 
+
+              {/* Dispute area */}
+<div className="border-t border-[#e9ebe6] pt-5 mb-5">
+  <p className="text-[10px] tracking-[2px] text-[#d76b42] font-bold">
+    CHALLENGE A REPORT
+  </p>
+
+  {["Verified", "Unverified"].includes(report.status) && (
+    <>
+      <p className="text-xs text-[#69776e] leading-6 mt-2">
+        Believe this report contains incorrect information?
+        Submit a dispute with supporting counter-evidence.
+      </p>
+
+      {activeDispute === report.id ? (
+        <DisputeForm
+          reportId={report.id}
+          disputeType="Dispute"
+          onSuccess={() => handleDisputeSuccess(report.id)}
+          onCancel={() => setActiveDispute(null)}
+        />
+      ) : (
+        <button
+          type="button"
+          onClick={() => {
+            if (!sessionStorage.getItem("access_token")) {
+              window.location.href = "/login";
+              return;
+            }
+
+            setActiveDispute(report.id);
+          }}
+          className="w-full mt-3 border border-[#d76b42] text-[#a65c36] p-3 text-xs font-semibold hover:bg-[#faf4ec]"
+        >
+          Dispute this report
+        </button>
+      )}
+    </>
+  )}
+
+  {report.status === "Disputed" && (
+    <p className="bg-[#faf4ec] text-[#a65c36] p-3 text-xs mt-3">
+      This report is currently under dispute review.
+    </p>
+  )}
+
+  {report.status === "Dismissed" && (
+    <p className="bg-[#f3f5ef] text-[#69776e] p-3 text-xs mt-3">
+      This report has been dismissed by a moderator.
+    </p>
+  )}
+</div>
 
               {/* Voting area */}
               <div className="border-t border-[#e9ebe6] pt-5 mt-auto">

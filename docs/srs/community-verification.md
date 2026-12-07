@@ -27,8 +27,8 @@ not proof of fraud.
 | FR-CV-12 | The system shall display community vote counts. | Implemented |
 | FR-CV-13 | Votes and associated evidence references shall be stored persistently. | Implemented |
 | FR-CV-14 | Community votes shall not automatically determine report status. | Implemented |
-| FR-CV-15 | The system shall calculate reporter trust scores. | Planned |
-| FR-CV-16 | Moderators shall review evidence and determine report status. | Planned |
+| FR-CV-15 | The system shall calculate reporter trust scores. | Implemented |
+| FR-CV-16 | Moderators shall review evidence and determine report status. | Implemented |
 
 ## 3. Non-Functional Requirements
 
@@ -127,10 +127,25 @@ vote evidence persistence.
 - Shared evidence can be retained by authorized downloaders.
 - Evidence relevance and authenticity require moderator review.
 - Automated database integration tests are pending.
-- Reporter trust scoring and moderation are planned.
+- Dispute resolution and appeals are pending.
+- AI-assisted moderation is pending.
+- Personal trust-score display requires profile integration.
 - Users cannot yet identify their own reports through a
   dedicated account page.
 
 ## 10. Testing Reference
 
 See ../testing/community-verification-test-report.md.
+## 11. Moderation and Trust Extension
+
+Updated: 6 December 2026.
+
+Community verification now integrates with moderator
+decisions, reporter trust scoring and moderation
+audit history.
+
+See:
+- [Moderation and Trust SRS](moderation-and-trust.md)
+- [Moderation Testing Report](../testing/moderation-test-report.md)
+
+Latest regression results: 132 tests passed, 0 failed.
