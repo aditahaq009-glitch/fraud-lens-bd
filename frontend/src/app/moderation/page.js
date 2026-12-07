@@ -16,7 +16,16 @@ export default function ModerationPage() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-
+  // Dispute review states
+const [disputes, setDisputes] = useState([]);
+const [selectedDispute, setSelectedDispute] = useState(null);
+const [disputeEvidence, setDisputeEvidence] = useState(null);
+const [disputeReason, setDisputeReason] = useState("");
+const [disputesLoading, setDisputesLoading] = useState(true);
+const [disputeLoading, setDisputeLoading] = useState(false);
+const [disputeSubmitting, setDisputeSubmitting] = useState(false);
+const [disputeError, setDisputeError] = useState("");
+const [disputeMessage, setDisputeMessage] = useState("");
   async function request(path, options = {}) {
     const token = sessionStorage.getItem("access_token");
 
@@ -64,9 +73,117 @@ export default function ModerationPage() {
     }
   }
 
+  async function loadDisputes() {
+  setDisputesLoading(true);
+  setDisputeError("");
+
+  try {
+    const response = await request("/disputes/pending");
+    const data = await response.json();
+
+    setDisputes(data.disputes || []);
+  } catch (err) {
+    setDisputeError(err.message);
+  } finally {
+    setDisputesLoading(false);
+  }
+}
+
+async function reviewDispute(dispute) {
+  setSelectedDispute(dispute);
+  setDisputeEvidence(null);
+  setDisputeReason("");
+  setDisputeError("");
+  setDisputeMessage("");
+  setDisputeLoading(true);
+
+  try {
+    const response = await request(
+      `/disputes/${dispute.id}/evidence`
+    );
+
+    const data = await response.json();
+    setDisputeEvidence(data.evidence || []);
+  } catch (err) {
+    setDisputeError(err.message);
+  } finally {
+    setDisputeLoading(false);
+  }
+}
+
+async function downloadDisputeEvidence(item) {
+  try {
+    const response = await request(`/evidence/${item.id}`);
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = item.original_name || "counter-evidence";
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (err) {
+    setDisputeError(err.message);
+  }
+}
+
+async function resolveDispute(decision) {
+  if (!selectedDispute || disputeSubmitting) return;
+
+  if (disputeReason.trim().length < 10) {
+    alert("Resolution reason must contain at least 10 characters.");
+    return;
+  }
+
+  if (!window.confirm(`Are you sure you want to ${decision.toLowerCase()} this dispute?`)) {
+    return;
+  }
+
+  setDisputeSubmitting(true);
+  setDisputeError("");
+  setDisputeMessage("");
+
+  try {
+    await request(
+      `/disputes/${selectedDispute.id}/resolve`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          decision,
+          reason: disputeReason.trim(),
+        }),
+      }
+    );
+
+    setDisputeMessage(
+      `Dispute ${decision.toLowerCase()} successfully.`
+    );
+
+    setSelectedDispute(null);
+    setDisputeEvidence(null);
+    setDisputeReason("");
+
+    await loadDisputes();
+    await loadReports();
+
+  } catch (err) {
+    setDisputeError(err.message);
+  } finally {
+    setDisputeSubmitting(false);
+  }
+}
+
   useEffect(() => {
-    loadReports();
-  }, []);
+  loadReports();
+  loadDisputes();
+}, []);
 
   async function reviewReport(report) {
     setSelected(report);
@@ -248,6 +365,232 @@ export default function ModerationPage() {
             before making a decision.
           </p>
         </div>
+
+
+        {/* Dispute and Appeal Review */}
+        <div className="bg-white border border-[#e0e3dc] p-6 mb-8">
+          <div className="flex justify-between items-center border-b border-[#e9ebe6] pb-5 mb-5">
+            <div>
+              <p className="text-[10px] tracking-[2px] text-[#d76b42] font-bold">
+                SECTION 00 / DISPUTES & APPEALS
+              </p>
+              <h2 className="text-2xl font-semibold mt-1">
+                Dispute review queue
+              </h2>
+            </div>
+
+            <span className="text-3xl font-semibold">
+              {disputes.length}
+            </span>
+          </div>
+
+          {disputeError && (
+            <div className="bg-[#fff1ed] text-[#a65c36] p-3 mb-4 text-sm">
+              {disputeError}
+            </div>
+          )}
+
+          {disputeMessage && (
+            <div className="bg-[#edf5ed] text-[#315d3d] p-3 mb-4 text-sm">
+              {disputeMessage}
+            </div>
+          )}
+
+          {disputesLoading ? (
+            <p className="text-sm text-[#84918a]">
+              Loading disputes...
+            </p>
+          ) : !disputes.length ? (
+            <p className="text-sm text-[#84918a] py-6">
+              No pending disputes or appeals.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+              {/* Dispute queue */}
+              <div className="space-y-3 max-h-[550px] overflow-y-auto pr-2">
+                {disputes.map((dispute) => (
+                  <button
+                    key={dispute.id}
+                    onClick={() => reviewDispute(dispute)}
+                    disabled={disputeSubmitting || disputeLoading}
+                    className={`w-full text-left border p-4 transition-colors ${
+                      selectedDispute?.id === dispute.id
+                        ? "border-[#173b43] bg-[#f3f5ef]"
+                        : "border-[#e0e3dc] hover:bg-[#f3f5ef]"
+                    }`}
+                  >
+                    <div className="flex justify-between items-center">
+                      <span className="text-[10px] font-bold text-[#d76b42]">
+                        {dispute.dispute_type.toUpperCase()}
+                      </span>
+
+                      <span className="text-[10px] text-[#84918a]">
+                        PENDING
+                      </span>
+                    </div>
+
+                    <p className="font-semibold text-sm mt-2">
+                      {dispute.scam_type}
+                    </p>
+
+                    <p className="text-xs text-[#84918a] mt-1">
+                      {dispute.platform}
+                    </p>
+
+                    <p className="text-xs mt-3 text-[#66766f]">
+                      Previous status: {dispute.previous_report_status}
+                    </p>
+
+                    <p className="text-xs mt-1 text-[#66766f]">
+                      Counter-evidence: {dispute.evidence_count} file(s)
+                    </p>
+                  </button>
+                ))}
+              </div>
+
+              {/* Selected dispute details */}
+              <div className="border border-[#e0e3dc] p-5">
+
+                {!selectedDispute ? (
+                  <div className="py-16 text-center">
+                    <h3 className="text-xl font-semibold">
+                      Select a dispute
+                    </h3>
+                    <p className="text-sm text-[#84918a] mt-2">
+                      Select a pending dispute to inspect its details and evidence.
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <p className="text-[10px] tracking-[2px] font-bold text-[#d76b42]">
+                      INVESTIGATION / {selectedDispute.dispute_type.toUpperCase()}
+                    </p>
+
+                    <h3 className="text-xl font-semibold mt-3">
+                      {selectedDispute.scam_type}
+                    </h3>
+
+                    <p className="text-xs text-[#84918a] mt-2 break-all">
+                      REPORT ID / {selectedDispute.report_id}
+                    </p>
+
+                    <div className="bg-[#f3f5ef] p-4 mt-5">
+                      <p className="text-xs font-bold">
+                        Previous report status
+                      </p>
+                      <p className="text-sm mt-2">
+                        {selectedDispute.previous_report_status}
+                      </p>
+                    </div>
+
+                    <h4 className="font-semibold text-sm mt-6">
+                      Reason for challenge
+                    </h4>
+
+                    <p className="text-sm leading-6 mt-2 whitespace-pre-wrap break-words">
+                      {selectedDispute.reason}
+                    </p>
+
+                    <h4 className="font-semibold text-sm mt-6">
+                      Original report description
+                    </h4>
+
+                    <p className="text-sm leading-6 mt-2 whitespace-pre-wrap break-words">
+                      {selectedDispute.description}
+                    </p>
+
+                    <div className="border-t border-[#e9ebe6] mt-6 pt-5">
+                      <h4 className="font-semibold text-sm">
+                        Counter-evidence
+                      </h4>
+
+                      {disputeLoading ? (
+                        <p className="text-xs mt-3 text-[#84918a]">
+                          Loading evidence...
+                        </p>
+                      ) : !disputeEvidence?.length ? (
+                        <p className="text-xs mt-3 text-[#84918a]">
+                          No counter-evidence files available.
+                        </p>
+                      ) : (
+                        disputeEvidence.map((item) => (
+                          <div
+                            key={item.id}
+                            className="flex justify-between items-center gap-3 bg-[#f3f5ef] p-3 mt-3"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold break-all">
+                                {item.original_name}
+                              </p>
+                              <p className="text-[10px] text-[#84918a] mt-1">
+                                {item.content_type} · {(item.file_size / 1024).toFixed(1)} KB
+                              </p>
+                            </div>
+
+                            <button
+                              onClick={() => downloadDisputeEvidence(item)}
+                              className="text-xs font-semibold text-[#d76b42] hover:underline"
+                            >
+                              Download
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </div>
+
+                    <div className="border-t border-[#e9ebe6] mt-6 pt-5">
+                      <h4 className="font-semibold text-sm">
+                        Resolution decision
+                      </h4>
+
+                      {selectedDispute.can_resolve ? (
+                        <>
+                          <textarea
+                            value={disputeReason}
+                            onChange={(e) => setDisputeReason(e.target.value)}
+                            disabled={disputeSubmitting || disputeLoading}
+                            maxLength={2000}
+                            rows={4}
+                            placeholder="Explain your decision (minimum 10 characters)..."
+                            className="w-full border border-[#dce1da] bg-[#fafbf8] p-3 text-sm mt-4 outline-none focus:border-[#d76b42]"
+                          />
+
+                          <p className="text-[10px] text-[#84918a] mt-2">
+                            Resolution reason required · 10–2000 characters
+                          </p>
+
+                          <div className="grid grid-cols-2 gap-3 mt-5">
+                            <button
+                              disabled={disputeSubmitting || disputeLoading || disputeEvidence === null}
+                              onClick={() => resolveDispute("Accepted")}
+                              className="bg-[#173b43] text-white p-3 text-sm font-semibold disabled:opacity-50"
+                            >
+                              Accept challenge
+                            </button>
+
+                            <button
+                              disabled={disputeSubmitting || disputeLoading || disputeEvidence === null}
+                              onClick={() => resolveDispute("Rejected")}
+                              className="bg-[#faf4ec] border border-[#d76b42] text-[#a65c36] p-3 text-sm font-semibold disabled:opacity-50"
+                            >
+                              Reject challenge
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <p className="text-xs text-[#a65c36] mt-3">
+                          You cannot resolve a dispute involving your own account.
+                        </p>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
 
         {error && (
           <div className="bg-[#fff1ed] border border-[#e6c5b8] text-[#a65c36] p-4 mb-5 text-sm">
