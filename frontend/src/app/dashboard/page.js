@@ -103,6 +103,7 @@ function BarList({ rows }) {
 
 export default function DashboardPage() {
   const [reports, setReports] = useState([]);
+  const [monthly, setMonthly] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -115,7 +116,9 @@ export default function DashboardPage() {
         if (!res.ok) throw new Error("Could not load reports.");
         const data = await res.json();
         if (!ignore) {
-          setReports(Array.isArray(data.reports) ? data.reports : []);
+          const list = Array.isArray(data.reports) ? data.reports : [];
+          setReports(list);
+          setMonthly(monthlySeries(list, 6));
         }
       } catch {
         if (!ignore) {
@@ -141,7 +144,6 @@ export default function DashboardPage() {
   const byCategory = countBy(reports, "scam_type");
   const byStatus = countBy(reports, "status");
   const byPlatform = countBy(reports, "platform").slice(0, 6);
-  const monthly = monthlySeries(reports, 6);
 
   return (
     <main className="min-h-screen bg-[#f3f2ec] text-[#172b35]">
