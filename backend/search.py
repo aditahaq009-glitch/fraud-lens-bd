@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from campaigns import router as campaigns_router
+from user_profile import router as user_profile_router
 from entity_service import search_reports
 from entity_utils import normalize
 
@@ -14,6 +15,7 @@ router = APIRouter()
 # Campaign graph and alert endpoints (/campaigns, /alerts) are served
 # through this router so shared files such as main.py stay untouched.
 router.include_router(campaigns_router)
+router.include_router(user_profile_router)
 
 # Mock dataset for demonstration (clearly marked as demo data)
 MOCK_DATABASE = [
