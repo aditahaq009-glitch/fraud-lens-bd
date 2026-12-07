@@ -1,10 +1,34 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import TopNav from "../components/TopNav";
-import { SAMPLE_MONTHLY, SAMPLE_PLATFORMS } from "../components/sampleData";
 
 const API_URL = "http://127.0.0.1:8000";
+
+const MONTHS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+const STATUS_COLORS = {
+  Unverified: "#d76b42",
+  Verified: "#173b43",
+  Disputed: "#b08d2f",
+  Dismissed: "#9aa5a0",
+};
 
 function countBy(list, key) {
   const counts = {};
@@ -15,6 +39,33 @@ function countBy(list, key) {
   return Object.entries(counts)
     .map(([label, value]) => ({ label, value }))
     .sort((a, b) => b.value - a.value);
+}
+
+function monthlySeries(reports, count = 6) {
+  const now = new Date();
+  const buckets = [];
+
+  for (let i = count - 1; i >= 0; i--) {
+    const d = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1)
+    );
+    buckets.push({
+      key: `${d.getUTCFullYear()}-${d.getUTCMonth()}`,
+      label: `${MONTHS[d.getUTCMonth()]} ${String(d.getUTCFullYear()).slice(2)}`,
+      value: 0,
+    });
+  }
+
+  for (const report of reports) {
+    const d = new Date(report.created_at);
+    if (Number.isNaN(d.getTime())) continue;
+    const bucket = buckets.find(
+      (b) => b.key === `${d.getUTCFullYear()}-${d.getUTCMonth()}`
+    );
+    if (bucket) bucket.value += 1;
+  }
+
+  return buckets;
 }
 
 function StatCard({ label, value }) {
@@ -50,16 +101,9 @@ function BarList({ rows }) {
   );
 }
 
-function SampleTag() {
-  return (
-    <span className="text-[10px] tracking-[2px] font-bold bg-[#e6e9f2] text-[#3b4a7a] px-2 py-1">
-      SAMPLE DATA
-    </span>
-  );
-}
-
 export default function DashboardPage() {
   const [reports, setReports] = useState([]);
+  const [monthly, setMonthly] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -72,7 +116,9 @@ export default function DashboardPage() {
         if (!res.ok) throw new Error("Could not load reports.");
         const data = await res.json();
         if (!ignore) {
-          setReports(Array.isArray(data.reports) ? data.reports : []);
+          const list = Array.isArray(data.reports) ? data.reports : [];
+          setReports(list);
+          setMonthly(monthlySeries(list, 6));
         }
       } catch {
         if (!ignore) {
@@ -96,7 +142,8 @@ export default function DashboardPage() {
   ).length;
   const totalLoss = reports.reduce((sum, r) => sum + (r.amount_bdt || 0), 0);
   const byCategory = countBy(reports, "scam_type");
-  const maxMonth = Math.max(...SAMPLE_MONTHLY.map((m) => m.value), 1);
+  const byStatus = countBy(reports, "status");
+  const byPlatform = countBy(reports, "platform").slice(0, 6);
 
   return (
     <main className="min-h-screen bg-[#f3f2ec] text-[#172b35]">
@@ -115,14 +162,15 @@ export default function DashboardPage() {
           <span className="text-[#d76b42] italic font-normal"> trends.</span>
         </h1>
         <p className="mt-5 max-w-xl text-[#66766f] leading-7 text-sm">
-          A quick look at what the community is reporting. Live numbers come
-          from submitted reports. Trend charts use sample data until enough
-          real reports exist.
+          A quick look at what the community is reporting. All numbers and
+          charts come from submitted reports.
         </p>
 
-        {/* Live section */}
-        <div className="mt-10 flex items-center gap-3">
+        <div className="mt-10 flex flex-wrap items-center gap-3">
           <h2 className="text-xl font-semibold">Live from submitted reports</h2>
+          <span className="text-[10px] tracking-[2px] font-bold bg-[#e3f1e8] text-[#1f6b43] px-2 py-1">
+            LIVE DATA
+          </span>
         </div>
 
         {loading && (
@@ -158,46 +206,96 @@ export default function DashboardPage() {
                 </p>
               )}
             </div>
+
+            <div className="mt-12 flex flex-wrap items-center gap-3">
+              <h2 className="text-xl font-semibold">Trends</h2>
+              <span className="text-[10px] tracking-[2px] font-bold bg-[#e3f1e8] text-[#1f6b43] px-2 py-1">
+                LIVE DATA
+              </span>
+            </div>
+
+            {reports.length === 0 ? (
+              <p className="mt-4 text-sm text-[#66766f]">
+                Charts appear once reports are submitted.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5">
+                <div className="bg-white border border-[#e0e3dc] p-6">
+                  <h3 className="font-semibold mb-5">Reports per month</h3>
+                  <div className="h-64">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={monthly}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e9ebe6" />
+                        <XAxis dataKey="label" fontSize={11} />
+                        <YAxis allowDecimals={false} fontSize={11} />
+                        <Tooltip />
+                        <Bar
+                          dataKey="value"
+                          name="Reports"
+                          fill="#d76b42"
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+
+                <div className="bg-white border border-[#e0e3dc] p-6">
+                  <h3 className="font-semibold mb-5">Reports by status</h3>
+                  <div className="h-64">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={byStatus}
+                          dataKey="value"
+                          nameKey="label"
+                          outerRadius={80}
+                        >
+                          {byStatus.map((entry) => (
+                            <Cell
+                              key={entry.label}
+                              fill={STATUS_COLORS[entry.label] || "#71817d"}
+                            />
+                          ))}
+                        </Pie>
+                        <Tooltip />
+                        <Legend />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+
+                <div className="bg-white border border-[#e0e3dc] p-6 md:col-span-2">
+                  <h3 className="font-semibold mb-5">
+                    Most reported platforms
+                  </h3>
+                  <div className="h-64">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={byPlatform} layout="vertical">
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e9ebe6" />
+                        <XAxis type="number" allowDecimals={false} fontSize={11} />
+                        <YAxis
+                          type="category"
+                          dataKey="label"
+                          width={120}
+                          fontSize={11}
+                        />
+                        <Tooltip />
+                        <Bar
+                          dataKey="value"
+                          name="Reports"
+                          fill="#173b43"
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              </div>
+            )}
           </>
         )}
 
-        {/* Sample section */}
-        <div className="mt-12 flex flex-wrap items-center gap-3">
-          <h2 className="text-xl font-semibold">Trends</h2>
-          <SampleTag />
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5">
-          <div className="bg-white border border-[#e0e3dc] p-6">
-            <h3 className="font-semibold mb-5">Reports per month</h3>
-            <div className="flex items-end gap-3 h-44">
-              {SAMPLE_MONTHLY.map((m) => (
-                <div
-                  key={m.label}
-                  className="flex-1 flex flex-col justify-end items-center h-full"
-                >
-                  <span className="text-xs font-semibold mb-1">{m.value}</span>
-                  <div
-                    className="w-full bg-[#d76b42]"
-                    style={{ height: `${(m.value / maxMonth) * 100}%` }}
-                  />
-                  <span className="text-[10px] text-[#71817d] mt-2">
-                    {m.label}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="bg-white border border-[#e0e3dc] p-6">
-            <h3 className="font-semibold mb-5">Most reported platforms</h3>
-            <BarList rows={SAMPLE_PLATFORMS} />
-          </div>
-        </div>
-
         <p className="mt-10 text-xs text-[#87948b] leading-6">
-          Sample data is made up for demonstration only. Community reports are
-          unverified and are not proof of fraud.
+          Community reports are unverified and are not proof of fraud.
         </p>
       </section>
     </main>
