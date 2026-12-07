@@ -83,6 +83,20 @@ export default function TopNav({ active }) {
 
             {user ? (
               <>
+
+                {user.role === "moderator" && (
+                  <Link
+                    href="/moderation"
+                    className={
+                      active === "/moderation"
+                        ? "text-[#d76b42] font-semibold"
+                        : "hover:text-[#d76b42] font-semibold"
+                    }
+                  >
+                    Moderation
+                  </Link>
+                )}
+
                 <span className="font-semibold text-[#173b43]">
                   Hi, {user.full_name}
                 </span>

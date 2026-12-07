@@ -57,3 +57,32 @@ class VoteSummary(BaseModel):
     credible_votes: int
     suspicious_votes: int
     total_votes: int
+
+class ModerationDecisionCreate(BaseModel):
+    new_status: Literal["Verified", "Dismissed"]
+
+    reason: str = Field(
+        ...,
+        min_length=10,
+        max_length=2000
+    )
+
+
+class ModerationDecisionResponse(BaseModel):
+    id: UUID
+    report_id: UUID
+    moderator_id: UUID
+    previous_status: str
+    new_status: str
+    reason: str
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ReporterTrustResponse(BaseModel):
+    trust_score: float
+    total_reports: int
+    verified_reports: int
+    dismissed_reports: int
+    pending_reports: int
