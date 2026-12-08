@@ -10,3 +10,4 @@ python-multipart
 pwdlib[argon2]
 PyJWT
 email-validator
+google-genai>=2.3.0
