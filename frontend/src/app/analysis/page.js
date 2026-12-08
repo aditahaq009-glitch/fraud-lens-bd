@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import TopNav from "../components/TopNav";
 import Tesseract from "tesseract.js";
@@ -88,7 +89,7 @@ export default function AnalysisPage() {
     }
   }
 
-  async function handleSubmit(e) {
+async function handleSubmit(e) {
     e.preventDefault();
 
     const trimmed = text.trim();
@@ -102,9 +103,18 @@ export default function AnalysisPage() {
     setResult(null);
 
     try {
+      const token =
+        typeof window !== "undefined"
+          ? sessionStorage.getItem("access_token")
+          : null;
+      const headers = { "Content-Type": "application/json" };
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+
       const response = await fetch(API_URL, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({
           text: trimmed,
           channel,
@@ -155,6 +165,8 @@ export default function AnalysisPage() {
       {/* Top navigation */}
      <TopNav active="/analysis" />
 
+     
+
       {/* Page introduction */}
       <section className="max-w-5xl mx-auto px-6 md:px-12 pt-14 pb-9">
         <div className="flex items-center gap-3 mb-5">
@@ -162,6 +174,12 @@ export default function AnalysisPage() {
           <p className="text-xs font-bold tracking-[3px] text-[#71817d]">
             SCAM ANALYSIS DESK
           </p>
+          <Link
+  href="/analysis/history"
+  className="inline-block border border-[#cbd3c9] bg-white px-4 py-2 text-xs font-semibold text-[#172b35] hover:border-[#d76b42]"
+>
+  My history
+</Link>
         </div>
 
         <h1 className="text-5xl md:text-7xl font-semibold tracking-[-3px] leading-[1.05]">
