@@ -268,14 +268,19 @@ def _analyze_with_gemini(
     prompt = (
         "You are a fraud and scam risk analyst for Bangladesh (supporting English and Bangla messages, "
         "mobile banking like bKash/Nagad/Rocket, job/lottery scams, phishing links, and impersonation).\n"
-        "Analyze the input below and return a structured scam assessment.\n"
-        "Score guidelines: 0-29 = Low, 30-59 = Medium, 60-100 = High.\n\n"
+        "Analyze the input below and return a structured scam assessment.\n\n"
+        "Scoring guidelines:\n"
+        "- 60-100 (High): Requests for mobile banking PIN/OTP (bKash, Nagad, Rocket), "
+        "upfront registration/processing fees for prizes or jobs, urgent account suspension threats, "
+        "or suspicious phishing links (score 80+ for clear credential or money theft attempts).\n"
+        "- 30-59 (Medium): Unsolicited offers, vague urgency, or unverified sender claims without direct credential or money requests.\n"
+        "- 0-29 (Low): Normal everyday conversation with no scam indicators.\n\n"
         f"Message text:\n{text}\n"
         f"Channel: {channel or 'unknown'}\n"
         f"Sender number: {sender_number or 'none'}\n"
         f"Suspicious URL: {suspicious_url or 'none'}\n"
     )
-
+    
     client = genai.Client(api_key=api_key.strip())
     try:
         response = client.models.generate_content(
