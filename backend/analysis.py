@@ -1,9 +1,14 @@
 from datetime import datetime
+import json
+import os
 import re
-from typing import List, Optional
+from typing import List, Literal, Optional
 from uuid import UUID
 
+from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, Header
+from google import genai
+from google.genai import types
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
@@ -12,6 +17,10 @@ from auth import get_current_user
 from auth_models import User
 from auth_utils import decode_access_token
 from database import get_db
+
+load_dotenv()
+
+GEMINI_MODEL = "gemini-3.8-flash"
 
 router = APIRouter(prefix="/analysis", tags=["Scam Analysis"])
 
@@ -33,6 +42,26 @@ class AnalysisHistoryItem(BaseModel):
     risk_level: str
     category: str
     created_at: datetime
+
+
+class _IndicatorItem(BaseModel):
+    label: str
+    points: int = Field(ge=0, le=100)
+
+
+class _GeminiScamOutput(BaseModel):
+    risk_score: int = Field(ge=0, le=100)
+    risk_level: Literal["High", "Medium", "Low"]
+    category: Literal[
+        "Mobile banking scam",
+        "Prize or lottery scam",
+        "Job offer scam",
+        "Phishing link",
+        "Impersonation scam",
+        "No clear scam pattern",
+    ]
+    indicators: List[_IndicatorItem]
+    explanation: str
 
 
 # A job word must be present for job-fee rules to count
@@ -226,6 +255,93 @@ def analyze_text(
     }
 
 
+def _analyze_with_gemini(
+    text: str,
+    channel: Optional[str] = None,
+    sender_number: Optional[str] = None,
+    suspicious_url: Optional[str] = None,
+) -> Optional[dict]:
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key or not api_key.strip():
+        return None
+
+    prompt = (
+        "You are a fraud and scam risk analyst for Bangladesh (supporting English and Bangla messages, "
+        "mobile banking like bKash/Nagad/Rocket, job/lottery scams, phishing links, and impersonation).\n"
+        "Analyze the input below and return a structured scam assessment.\n"
+        "Score guidelines: 0-29 = Low, 30-59 = Medium, 60-100 = High.\n\n"
+        f"Message text:\n{text}\n"
+        f"Channel: {channel or 'unknown'}\n"
+        f"Sender number: {sender_number or 'none'}\n"
+        f"Suspicious URL: {suspicious_url or 'none'}\n"
+    )
+
+    client = genai.Client(api_key=api_key.strip())
+    try:
+        response = client.models.generate_content(
+            model=GEMINI_MODEL,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema=_GeminiScamOutput,
+                temperature=0.2,
+            ),
+        )
+        raw_text = (response.text or "").strip()
+        if not raw_text:
+            return None
+
+        parsed = _GeminiScamOutput.model_validate(json.loads(raw_text))
+        score = max(0, min(int(parsed.risk_score), 100))
+        level = parsed.risk_level
+
+        return {
+            "risk_score": score,
+            "risk_level": level,
+            "category": parsed.category.strip() or "General scam risk",
+            "indicators": [
+                {"label": item.label, "points": item.points} for item in parsed.indicators
+            ],
+            "explanation": parsed.explanation.strip(),
+            "next_steps": NEXT_STEPS[level],
+            "method": f"gemini ({GEMINI_MODEL})",
+        }
+    except Exception:
+        return None
+    finally:
+        close_fn = getattr(client, "close", None)
+        if callable(close_fn):
+            try:
+                close_fn()
+            except Exception:
+                pass
+
+
+def analyze_message(
+    text: str,
+    channel: Optional[str] = None,
+    sender_number: Optional[str] = None,
+    suspicious_url: Optional[str] = None,
+) -> dict:
+    ai_result = _analyze_with_gemini(
+        text=text,
+        channel=channel,
+        sender_number=sender_number,
+        suspicious_url=suspicious_url,
+    )
+    if ai_result is not None:
+        return ai_result
+
+    fallback = analyze_text(
+        text=text,
+        channel=channel,
+        sender_number=sender_number,
+        suspicious_url=suspicious_url,
+    )
+    fallback["method"] = "rule-based fallback"
+    return fallback
+
+
 def _get_optional_user(
     authorization: Optional[str] = Header(default=None),
     db: Session = Depends(get_db),
@@ -256,7 +372,7 @@ def analyze(
         if request.suspicious_url
         else request.text
     )
-    result = analyze_text(
+    result = analyze_message(
         text=combined_text,
         channel=request.channel,
         sender_number=request.sender_number,
