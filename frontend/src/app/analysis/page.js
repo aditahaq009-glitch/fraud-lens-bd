@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import TopNav from "../components/TopNav";
 import Tesseract from "tesseract.js";
 
-const API_URL = "http://127.0.0.1:8000/analysis";
+const API_URL = `${process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"}/analysis`;
 
 // Sample messages so the demo is quick. Clearly labeled as examples on the page.
 const EXAMPLES = [

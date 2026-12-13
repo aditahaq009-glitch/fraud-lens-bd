@@ -21,7 +21,12 @@ from evidence_models import Evidence
 
 router = APIRouter(prefix="/evidence", tags=["Evidence"])
 
-UPLOAD_DIR = Path(__file__).resolve().parent.parent / "uploads"
+UPLOAD_DIR = Path(
+    os.getenv(
+        "UPLOAD_DIR",
+        str(Path(__file__).resolve().parent.parent / "uploads")
+    )
+).resolve()
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 MAX_FILE_SIZE = 5 * 1024 * 1024
