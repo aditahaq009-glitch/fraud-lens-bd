@@ -29,3 +29,6 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserResponse
+
+class GoogleLogin(BaseModel):
+    credential: str = Field(..., min_length=1)

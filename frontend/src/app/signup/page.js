@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import TopNav from "../components/TopNav";
-
+import GoogleSignIn from "../components/GoogleSignIn";
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
@@ -133,7 +133,7 @@ export default function SignupPage() {
             {loading ? "Creating account..." : "Create account"}
           </button>
         </form>
-
+        <GoogleSignIn />
         {message && (
           <div
             role="alert"

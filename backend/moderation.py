@@ -13,7 +13,10 @@ from schemas import (
     ModerationDecisionResponse,
     ReporterTrustResponse
 )
-
+from moderation_ai import (
+    generate_ai_review,
+    detect_suspicious_patterns
+)
 
 router = APIRouter(
     prefix="/moderation",
@@ -72,6 +75,39 @@ def moderate_report(
             status_code=422,
             detail="Please provide a meaningful reason."
         )
+
+
+    if decision.new_status == "Verified":
+
+        credible_votes = db.query(VerificationVote).filter(
+            VerificationVote.report_id == report.id,
+            VerificationVote.vote_type == "credible"
+        ).count()
+
+        suspicious_votes = db.query(VerificationVote).filter(
+            VerificationVote.report_id == report.id,
+            VerificationVote.vote_type == "suspicious"
+        ).count()
+
+        if not report.evidence_files:
+            raise HTTPException(
+                status_code=409,
+                detail="Supporting evidence is required for verification."
+            )
+
+        if credible_votes < 2:
+            raise HTTPException(
+                status_code=409,
+                detail="At least two credible community votes are required."
+            )
+
+        if credible_votes <= suspicious_votes:
+            raise HTTPException(
+                status_code=409,
+                detail="Credible votes must exceed suspicious votes."
+            )
+
+
 
     audit_record = ModerationDecision(
         report_id=report.id,
@@ -277,3 +313,57 @@ def get_moderation_history(
         .order_by(ModerationDecision.created_at.desc())
         .all()
     )
+
+
+@router.post("/reports/{report_id}/ai-review")
+def review_report_with_ai(
+    report_id: UUID,
+    db: Session = Depends(get_db),
+    moderator: User = Depends(require_moderator)
+):
+    report = db.query(ScamReport).filter(
+        ScamReport.id == report_id
+    ).first()
+
+    if not report:
+        raise HTTPException(
+            status_code=404,
+            detail="Report not found."
+        )
+
+    if report.user_id == moderator.id:
+        raise HTTPException(
+            status_code=403,
+            detail="You cannot review your own report."
+        )
+
+    credible = db.query(VerificationVote).filter(
+        VerificationVote.report_id == report.id,
+        VerificationVote.vote_type == "credible"
+    ).count()
+
+    suspicious = db.query(VerificationVote).filter(
+        VerificationVote.report_id == report.id,
+        VerificationVote.vote_type == "suspicious"
+    ).count()
+
+    patterns = detect_suspicious_patterns(report, db)
+
+    ai_review = generate_ai_review(
+        description=report.description,
+        scam_type=report.scam_type,
+        platform=report.platform,
+        evidence_count=len(report.evidence_files or []),
+        credible_votes=credible,
+        suspicious_votes=suspicious
+    )
+
+    return {
+        "report_id": str(report.id),
+        "ai_review": ai_review,
+        "pattern_detection": patterns,
+        "disclaimer": (
+            "AI findings are advisory only. "
+            "The final decision belongs to a human moderator."
+        )
+    }

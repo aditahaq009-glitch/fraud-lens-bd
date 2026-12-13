@@ -17,7 +17,7 @@ class User(Base):
     email = Column(String(255), unique=True, index=True, nullable=False)
 
     hashed_password = Column(String(255), nullable=False)
-
+    google_sub = Column(String(255), unique=True, nullable=True)
     role = Column(String(30), nullable=False, default="user")
 
     created_at = Column(
