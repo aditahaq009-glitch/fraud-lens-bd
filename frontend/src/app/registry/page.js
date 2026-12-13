@@ -6,7 +6,7 @@ import TopNav from "../components/TopNav";
 import ResultCard from "../components/ResultCard";
 import { SAMPLE_REGISTRY } from "../components/sampleData";
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
 // Turn a report from GET /reports into the same shape the search results use
 function toEntry(report) {

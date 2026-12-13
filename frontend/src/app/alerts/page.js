@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import TopNav from "../components/TopNav";
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
 const SEVERITY_STYLES = {
   high: "bg-[#fbeae4] text-[#a63d1f]",

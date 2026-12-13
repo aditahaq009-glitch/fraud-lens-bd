@@ -4,7 +4,7 @@ import { useState } from "react";
 import TopNav from "../components/TopNav";
 import ResultCard from "../components/ResultCard";
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
 // Quick examples so the demo is fast (these match the demo records)
 const EXAMPLES = ["01700000000", "+8801700000000", "fake-lottery.com"];

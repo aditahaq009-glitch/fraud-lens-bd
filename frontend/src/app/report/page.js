@@ -27,7 +27,7 @@ async function handleSubmit(e) {
       uploadData.append("file", file);
 
       const uploadResponse = await fetch(
-  "http://127.0.0.1:8000/evidence/upload",
+  `${process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"}/evidence/upload`,
   {
     method: "POST",
     headers: {
@@ -65,7 +65,7 @@ async function handleSubmit(e) {
 
     // Step 3: Save report in PostgreSQL
     const response = await fetch(
-      "http://127.0.0.1:8000/reports",
+      `${process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"}/reports`,
       {
         method: "POST",
         headers: {
