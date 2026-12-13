@@ -15,6 +15,12 @@ from auth_utils import (
     create_access_token,
     decode_access_token,
 )
+import os
+import secrets
+
+from google.oauth2 import id_token
+from google.auth.transport import requests as google_requests
+from auth_schemas import GoogleLogin
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -145,3 +151,99 @@ def get_current_user(
 @router.get("/me", response_model=UserResponse)
 def get_my_profile(current_user: User = Depends(get_current_user)):
     return current_user
+
+
+@router.post("/google", response_model=TokenResponse)
+def google_login(
+    data: GoogleLogin,
+    db: Session = Depends(get_db)
+):
+    client_id = os.getenv("GOOGLE_CLIENT_ID")
+
+    if not client_id:
+        raise HTTPException(
+            status_code=503,
+            detail="Google login is not configured."
+        )
+
+    try:
+        info = id_token.verify_oauth2_token(
+            data.credential,
+            google_requests.Request(),
+            client_id
+        )
+    except ValueError:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or expired Google credential."
+        )
+
+    if not info.get("email_verified"):
+        raise HTTPException(
+            status_code=403,
+            detail="Google email is not verified."
+        )
+
+    google_sub = info.get("sub")
+    email = info.get("email", "").strip().lower()
+
+    if not google_sub or not email:
+        raise HTTPException(
+            status_code=400,
+            detail="Incomplete Google account information."
+        )
+
+    full_name = (
+        info.get("name") or email.split("@")[0]
+    )[:150]
+
+    user = db.query(User).filter(
+        User.google_sub == google_sub
+    ).first()
+
+    if not user:
+        existing_user = db.query(User).filter(
+            User.email == email
+        ).first()
+
+        if existing_user:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "An account with this email already exists. "
+                    "Please use your existing login method."
+                )
+            )
+
+        user = User(
+            full_name=full_name,
+            email=email,
+            google_sub=google_sub,
+            hashed_password=get_password_hash(
+                secrets.token_urlsafe(48)
+            ),
+            role="user"
+        )
+
+        try:
+            db.add(user)
+            db.commit()
+            db.refresh(user)
+
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(
+                status_code=409,
+                detail="Account already exists. Please try again."
+            )
+
+    token = create_access_token(
+        str(user.id),
+        user.role
+    )
+
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": user
+    }
