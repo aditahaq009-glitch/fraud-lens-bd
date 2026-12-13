@@ -39,7 +39,8 @@ def setup_test():
     report = SimpleNamespace(
         id=uuid4(),
         user_id=reporter.id,
-        status="Unverified"
+        status="Unverified",
+        evidence_files=["test_evidence.png"]
     )
 
     db = MagicMock()
@@ -50,9 +51,15 @@ def setup_test():
 
     report_query.filter.return_value.first.return_value = report
 
+    vote_query = MagicMock()
+    vote_query.filter.return_value.count.side_effect = [2, 0]
+
     def query(model):
         if model is ScamReport:
             return report_query
+
+        if model is VerificationVote:
+            return vote_query
 
         raise AssertionError("Unexpected database query")
 

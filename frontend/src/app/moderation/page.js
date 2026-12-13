@@ -13,6 +13,9 @@ export default function ModerationPage() {
   const [reason, setReason] = useState("");
   const [loading, setLoading] = useState(true);
   const [reviewLoading, setReviewLoading] = useState(false);
+  const [aiReview, setAiReview] = useState(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -187,6 +190,8 @@ async function resolveDispute(decision) {
 
   async function reviewReport(report) {
     setSelected(report);
+    setAiReview(null);
+    setAiError("");
     setEvidence(null);
     setHistory([]);
     setReason("");
@@ -207,6 +212,26 @@ async function resolveDispute(decision) {
       setError(err.message);
     } finally {
       setReviewLoading(false);
+    }
+  }
+
+  async function generateAIReview() {
+    if (!selected?.can_moderate || aiLoading || pending || reviewLoading) return;
+    if (!window.confirm("Generate an advisory review? The report description, with basic redaction, and evidence/vote counts will be sent to Gemini. Do not proceed if sensitive information remains in the description.")) return;
+    setAiLoading(true);
+    setAiError("");
+    setAiReview(null);
+
+    try {
+      const response = await request(
+        `/moderation/reports/${selected.id}/ai-review`,
+        { method: "POST" }
+      );
+      setAiReview(await response.json());
+    } catch (err) {
+      setAiError(err.message);
+    } finally {
+      setAiLoading(false);
     }
   }
 
@@ -231,7 +256,7 @@ async function resolveDispute(decision) {
   }
 
   async function submitDecision(status) {
-    if (!selected || pending) return;
+    if (!selected || pending || aiLoading) return;
 
     if (reason.trim().length < 10) {
   alert("Please provide a reason of at least 10 characters.");
@@ -637,7 +662,7 @@ async function resolveDispute(decision) {
                 {reports.map((report) => (
                   <button
                     key={report.id}
-                    disabled={pending || reviewLoading}
+                    disabled={pending || reviewLoading || aiLoading}
                     onClick={() => reviewReport(report)}
                     className={`w-full text-left border p-4 transition-colors ${
                       selected?.id === report.id
@@ -791,6 +816,62 @@ async function resolveDispute(decision) {
                     )}
                   </div>
 
+                  {/* AI-assisted review */}
+                  <div className="border-t border-[#e9ebe6] mt-8 pt-6">
+                    <h3 className="text-xl font-semibold">AI-assisted review</h3>
+                    <p className="text-xs text-[#66766f] leading-6 mt-2">
+                      Summarizes report text and flags possible concerns. Evidence
+                      attachments are not inspected by AI. Findings are advisory,
+                      not proof of fraud or false reporting.
+                    </p>
+                    <button
+                      onClick={generateAIReview}
+                      disabled={!selected.can_moderate || aiLoading || pending || reviewLoading}
+                      className="mt-4 bg-[#173b43] text-white px-5 py-3 text-sm font-semibold hover:bg-[#24545b] disabled:opacity-50"
+                    >
+                      {aiLoading ? "Generating review..." : aiReview ? "Regenerate AI review" : "Generate AI review"}
+                    </button>
+                    {aiLoading && <p role="status" className="text-xs mt-3 text-[#66766f]">Analyzing report and checking reporting patterns...</p>}
+                    {aiError && <p role="alert" className="text-sm mt-3 text-[#a65c36]">{aiError}</p>}
+                    {aiReview && (
+                      <div className="bg-[#f3f5ef] border border-[#e0e3dc] p-4 mt-4 space-y-4 break-words" aria-live="polite">
+                        <p className="text-[10px] font-bold tracking-[2px] text-[#d76b42]">
+                          METHOD / {aiReview.ai_review.method}
+                        </p>
+                        <div>
+                          <h4 className="text-sm font-semibold">Report summary</h4>
+                          <p className="text-sm leading-6 mt-2 whitespace-pre-wrap">{aiReview.ai_review.summary}</p>
+                        </div>
+                        {[
+                          ["Potential contradictions", aiReview.ai_review.contradictions],
+                          ["Review concerns", aiReview.ai_review.concerns],
+                          ["Suspicious reporting patterns", aiReview.pattern_detection.flags],
+                        ].map(([label, items]) => (
+                          <div key={label}>
+                            <h4 className="text-sm font-semibold">{label}</h4>
+                            {items?.length ? (
+                              <ul className="list-disc pl-5 text-sm leading-6 mt-2">
+                                {items.map((item, index) => <li key={index}>{item}</li>)}
+                              </ul>
+                            ) : <p className="text-xs text-[#66766f] mt-2">None flagged. This does not establish credibility.</p>}
+                          </div>
+                        ))}
+                        <div>
+                          <h4 className="text-sm font-semibold">Similar reports</h4>
+                          {aiReview.pattern_detection.duplicate_reports?.length ? (
+                            <ul className="text-xs mt-2 space-y-2">
+                              {aiReview.pattern_detection.duplicate_reports.map((item) => (
+                                <li key={item.report_id} className="break-all">{item.report_id} · {item.similarity}% similarity</li>
+                              ))}
+                            </ul>
+                          ) : <p className="text-xs text-[#66766f] mt-2">No similar reports flagged.</p>}
+                        </div>
+                        <p className="text-sm">Reports sharing identifier in 24-hour window: {aiReview.pattern_detection.burst_count}</p>
+                        <p className="text-xs text-[#a65c36] leading-5">{aiReview.disclaimer}</p>
+                      </div>
+                    )}
+                  </div>
+
                   {/* Moderation decision */}
                   <div className="border-t border-[#e9ebe6] mt-8 pt-6">
                     <h3 className="text-xl font-semibold">
@@ -803,7 +884,7 @@ async function resolveDispute(decision) {
                           value={reason}
                           onChange={(e) => setReason(e.target.value)}
                           maxLength={2000}
-                          disabled={pending || reviewLoading}
+                          disabled={pending || reviewLoading || aiLoading}
                           rows={4}
                           placeholder="Explain the evidence and justification behind your decision..."
                           className="w-full border border-[#dce1da] bg-[#fafbf8] p-4 text-sm mt-4 outline-none focus:border-[#d76b42]"
@@ -815,7 +896,7 @@ async function resolveDispute(decision) {
 
                         <div className="grid grid-cols-2 gap-3 mt-5">
                           <button
-                            disabled={pending || reviewLoading || !evidence}
+                            disabled={pending || reviewLoading || aiLoading || !evidence}
                             onClick={() => submitDecision("Verified")}
                             className="bg-[#173b43] text-white p-4 text-sm font-semibold hover:bg-[#24545b] disabled:opacity-50"
                           >
@@ -823,7 +904,7 @@ async function resolveDispute(decision) {
                           </button>
 
                           <button
-                            disabled={pending || reviewLoading || !evidence}
+                            disabled={pending || reviewLoading || aiLoading || !evidence}
                             onClick={() => submitDecision("Dismissed")}
                             className="bg-[#faf4ec] border border-[#d76b42] text-[#a65c36] p-4 text-sm font-semibold disabled:opacity-50"
                           >
