@@ -6,6 +6,7 @@ import TopNav from "../components/TopNav";
 import Tesseract from "tesseract.js";
 
 const API_URL = `${process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"}/analysis`;
+const MAX_AUDIO_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 // Sample messages so the demo is quick. Clearly labeled as examples on the page.
 const EXAMPLES = [
@@ -45,10 +46,18 @@ export default function AnalysisPage() {
   const [suspiciousUrl, setSuspiciousUrl] = useState("");
   const [ocrLoading, setOcrLoading] = useState(false);
   const [screenshotName, setScreenshotName] = useState("");
+
+  // Audio upload & playback state
+  const [audioFile, setAudioFile] = useState(null);
+  const [audioUrl, setAudioUrl] = useState("");
+  const [audioLoading, setAudioLoading] = useState(false);
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
+
   const resultRef = useRef(null);
+  const audioInputRef = useRef(null);
 
   // Scroll to the result when it arrives
   useEffect(() => {
@@ -56,6 +65,26 @@ export default function AnalysisPage() {
       resultRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }, [result]);
+
+  // Clean up object URLs so audio playback doesn't leak memory
+  useEffect(() => {
+    return () => {
+      if (audioUrl) {
+        URL.revokeObjectURL(audioUrl);
+      }
+    };
+  }, [audioUrl]);
+
+  function clearAudioSelection() {
+    if (audioUrl) {
+      URL.revokeObjectURL(audioUrl);
+    }
+    setAudioUrl("");
+    setAudioFile(null);
+    if (audioInputRef.current) {
+      audioInputRef.current.value = "";
+    }
+  }
 
   async function handleScreenshotUpload(e) {
     const file = e.target.files?.[0];
@@ -89,7 +118,100 @@ export default function AnalysisPage() {
     }
   }
 
-async function handleSubmit(e) {
+  function handleAudioFileChange(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setError("");
+    setResult(null);
+
+    if (!file.type.startsWith("audio/")) {
+      clearAudioSelection();
+      setError("Please choose a valid audio file (such as MP3, M4A, WAV, or OGG).");
+      return;
+    }
+
+    if (file.size > MAX_AUDIO_SIZE_BYTES) {
+      clearAudioSelection();
+      setError("Audio file is larger than 5 MB. Please choose a smaller clip.");
+      return;
+    }
+
+    if (audioUrl) {
+      URL.revokeObjectURL(audioUrl);
+    }
+
+    setAudioFile(file);
+    setAudioUrl(URL.createObjectURL(file));
+  }
+
+  async function handleAudioCheck() {
+    if (!audioFile) {
+      setError("Please choose an audio file first.");
+      return;
+    }
+
+    if (audioFile.size > MAX_AUDIO_SIZE_BYTES) {
+      setError("Audio file is larger than 5 MB. Please choose a smaller clip.");
+      return;
+    }
+
+    setAudioLoading(true);
+    setError("");
+    setResult(null);
+
+    try {
+      const token =
+        typeof window !== "undefined"
+          ? sessionStorage.getItem("access_token")
+          : null;
+      const headers = {};
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+
+      const formData = new FormData();
+      formData.append("file", audioFile);
+      if (channel) {
+        formData.append("channel", channel);
+      }
+      if (senderNumber.trim()) {
+        formData.append("sender_number", senderNumber.trim());
+      }
+
+      const response = await fetch(`${API_URL}/audio`, {
+        method: "POST",
+        headers,
+        body: formData,
+      });
+
+      if (!response.ok) {
+        let detail = "";
+        try {
+          const errData = await response.json();
+          detail = errData?.detail || "";
+        } catch {
+          // Ignore JSON parse errors on non-JSON responses
+        }
+
+        if (response.status === 400 || response.status === 413) {
+          setError(detail || "Unsupported audio file or size over 5 MB.");
+        } else {
+          setError("Please type what the caller said.");
+        }
+        return;
+      }
+
+      const data = await response.json();
+      setResult(data);
+    } catch {
+      setError("Please type what the caller said.");
+    } finally {
+      setAudioLoading(false);
+    }
+  }
+
+  async function handleSubmit(e) {
     e.preventDefault();
 
     const trimmed = text.trim();
@@ -153,19 +275,19 @@ async function handleSubmit(e) {
     setSenderNumber("");
     setSuspiciousUrl("");
     setScreenshotName("");
+    clearAudioSelection();
     setResult(null);
     setError("");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  const isBusy = loading || ocrLoading || audioLoading;
   const level = result ? LEVEL_STYLES[result.risk_level] : null;
 
   return (
     <main className="min-h-screen bg-[#f3f2ec] text-[#172b35]">
       {/* Top navigation */}
-     <TopNav active="/analysis" />
-
-     
+      <TopNav active="/analysis" />
 
       {/* Page introduction */}
       <section className="max-w-5xl mx-auto px-6 md:px-12 pt-14 pb-9">
@@ -175,11 +297,11 @@ async function handleSubmit(e) {
             SCAM ANALYSIS DESK
           </p>
           <Link
-  href="/analysis/history"
-  className="inline-block border border-[#cbd3c9] bg-white px-4 py-2 text-xs font-semibold text-[#172b35] hover:border-[#d76b42]"
->
-  My history
-</Link>
+            href="/analysis/history"
+            className="inline-block border border-[#cbd3c9] bg-white px-4 py-2 text-xs font-semibold text-[#172b35] hover:border-[#d76b42]"
+          >
+            My history
+          </Link>
         </div>
 
         <h1 className="text-5xl md:text-7xl font-semibold tracking-[-3px] leading-[1.05]">
@@ -190,9 +312,9 @@ async function handleSubmit(e) {
           </span>
         </h1>
         <p className="mt-5 max-w-xl text-[#66766f] leading-7 text-sm">
-          Paste the SMS, WhatsApp or Facebook message you received. We look for
-          warning signs and tell you what to do next. Do not reply to the sender
-          until you have checked.
+          Paste the SMS, WhatsApp or Facebook message you received, or upload a
+          screenshot or voice clip. We look for warning signs and tell you what
+          to do next. Do not reply to the sender until you have checked.
         </p>
       </section>
 
@@ -200,38 +322,117 @@ async function handleSubmit(e) {
       <section className="max-w-5xl mx-auto px-6 md:px-12 pb-20">
         <div className="grid grid-cols-1 lg:grid-cols-[1.5fr_0.8fr] gap-6">
           <div className="space-y-6">
-            {/* Input form */}
-            <div className="mb-7 border-2 border-dashed border-[#cbd3c9] bg-[#f8f9f5] p-5">
-                <p className="text-sm font-bold text-[#172b35]">
-                  Have a screenshot? Upload it here
-                </p>
-                <p className="text-xs text-[#66766f] mt-1">
-                  Works with English and Bangla screenshots (PNG, JPG). We will read the message for you.
-                </p>
+            {/* Screenshot upload */}
+            <div className="border-2 border-dashed border-[#cbd3c9] bg-[#f8f9f5] p-5">
+              <p className="text-sm font-bold text-[#172b35]">
+                Have a screenshot? Upload it here
+              </p>
+              <p className="text-xs text-[#66766f] mt-1">
+                Works with English and Bangla screenshots (PNG, JPG). We will read the message for you.
+              </p>
 
+              <label
+                htmlFor="screenshot-upload"
+                className={`inline-block mt-4 bg-[#d76b42] text-white text-xs font-semibold px-4 py-3 cursor-pointer hover:bg-[#c25b34] transition-colors ${
+                  isBusy ? "opacity-60 pointer-events-none" : ""
+                }`}
+              >
+                {ocrLoading ? "Reading screenshot..." : "Choose screenshot"}
+              </label>
+              <input
+                id="screenshot-upload"
+                type="file"
+                accept="image/*"
+                onChange={handleScreenshotUpload}
+                disabled={isBusy}
+                className="hidden"
+              />
+
+              {screenshotName && !ocrLoading && (
+                <p className="text-xs text-[#526761] mt-3">
+                  Loaded: <span className="font-semibold">{screenshotName}</span> (check the text below, then click &ldquo;Check this message&rdquo;)
+                </p>
+              )}
+            </div>
+
+            {/* Audio upload & player */}
+            <div className="border-2 border-dashed border-[#cbd3c9] bg-[#f8f9f5] p-5">
+              <p className="text-sm font-bold text-[#172b35]">
+                Have a voice note or call recording? Upload audio
+              </p>
+              <p className="text-xs text-[#66766f] mt-1">
+                Supports Bangla and English audio clips up to 5 MB (MP3, M4A, WAV, OGG/OPUS).
+              </p>
+
+              <div className="flex flex-wrap items-center gap-3 mt-4">
                 <label
-                  htmlFor="screenshot-upload"
-                  className={`inline-block mt-4 bg-[#d76b42] text-white text-xs font-semibold px-4 py-3 cursor-pointer hover:bg-[#c25b34] transition-colors ${
-                    ocrLoading || loading ? "opacity-60 pointer-events-none" : ""
+                  htmlFor="audio-upload"
+                  className={`inline-block bg-[#173b43] text-white text-xs font-semibold px-4 py-3 cursor-pointer hover:bg-[#24545b] transition-colors ${
+                    isBusy ? "opacity-60 pointer-events-none" : ""
                   }`}
                 >
-                  {ocrLoading ? "Reading screenshot..." : "Choose screenshot"}
+                  Choose audio file
                 </label>
                 <input
-                  id="screenshot-upload"
+                  ref={audioInputRef}
+                  id="audio-upload"
                   type="file"
-                  accept="image/*"
-                  onChange={handleScreenshotUpload}
-                  disabled={ocrLoading || loading}
+                  accept="audio/*"
+                  onChange={handleAudioFileChange}
+                  disabled={isBusy}
                   className="hidden"
                 />
 
-                {screenshotName && !ocrLoading && (
-                  <p className="text-xs text-[#526761] mt-3">
-                    Loaded: <span className="font-semibold">{screenshotName}</span> (check the text below, then click &ldquo;Check this message&rdquo;)
-                  </p>
+                {audioFile && (
+                  <button
+                    type="button"
+                    onClick={handleAudioCheck}
+                    disabled={isBusy}
+                    className="bg-[#d76b42] text-white text-xs font-semibold px-5 py-3 hover:bg-[#c25b34] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
+                    {audioLoading ? "Checking audio..." : "Check"}
+                  </button>
+                )}
+
+                {audioFile && !audioLoading && (
+                  <button
+                    type="button"
+                    onClick={clearAudioSelection}
+                    className="text-xs border border-[#cbd3c9] bg-white px-3 py-3 text-[#526761] hover:border-[#d76b42] hover:text-[#d76b42]"
+                  >
+                    Remove
+                  </button>
                 )}
               </div>
+
+              {audioFile && (
+                <div className="mt-4 space-y-3">
+                  <p className="text-xs text-[#526761]">
+                    Selected: <span className="font-semibold">{audioFile.name}</span>{" "}
+                    ({(audioFile.size / (1024 * 1024)).toFixed(2)} MB)
+                  </p>
+                  {audioUrl && (
+                    <audio
+                      controls
+                      src={audioUrl}
+                      className="w-full"
+                    />
+                  )}
+                </div>
+              )}
+
+              {audioLoading && (
+                <div
+                  role="status"
+                  className="mt-3 flex items-center gap-3 text-xs text-[#66766f]"
+                >
+                  <span className="inline-block w-4 h-4 border-2 border-[#d76b42] border-t-transparent rounded-full animate-spin" />
+                  Listening to the audio clip and checking for scam signs...
+                </div>
+              )}
+            </div>
+
+            {/* Text input form */}
             <form
               onSubmit={handleSubmit}
               className="bg-white border border-[#e0e3dc] p-6 md:p-10"
@@ -252,7 +453,7 @@ async function handleSubmit(e) {
                 onChange={(e) => setText(e.target.value)}
                 rows={7}
                 maxLength={5000}
-                disabled={loading}
+                disabled={isBusy}
                 placeholder="Example: Your bKash account will be blocked. Send your OTP now to keep it active..."
                 className="w-full border border-[#dce1da] bg-[#fafbf8] p-4 text-sm outline-none resize-y focus:border-[#d76b42] disabled:opacity-60"
               />
@@ -262,7 +463,7 @@ async function handleSubmit(e) {
                     <button
                       key={example.label}
                       type="button"
-                      disabled={loading}
+                      disabled={isBusy}
                       onClick={() => {
                         setText(example.text);
                         setError("");
@@ -278,7 +479,7 @@ async function handleSubmit(e) {
                 </span>
               </div>
 
-              {/* Optional context inputs (USED TO BE (Upload placeholders (not working yet)) */}
+              {/* Optional context inputs */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-8">
                 <div>
                   <label htmlFor="channel" className="block text-xs font-bold mb-2">
@@ -288,7 +489,7 @@ async function handleSubmit(e) {
                     id="channel"
                     value={channel}
                     onChange={(e) => setChannel(e.target.value)}
-                    disabled={loading}
+                    disabled={isBusy}
                     className="w-full border border-[#dce1da] bg-[#fafbf8] p-3 text-sm outline-none focus:border-[#d76b42] disabled:opacity-60"
                   >
                     <option value="SMS">SMS</option>
@@ -308,7 +509,7 @@ async function handleSubmit(e) {
                     type="text"
                     value={senderNumber}
                     onChange={(e) => setSenderNumber(e.target.value)}
-                    disabled={loading}
+                    disabled={isBusy}
                     placeholder="e.g. 017XXXXXXXX"
                     className="w-full border border-[#dce1da] bg-[#fafbf8] p-3 text-sm outline-none focus:border-[#d76b42] disabled:opacity-60"
                   />
@@ -323,7 +524,7 @@ async function handleSubmit(e) {
                     type="text"
                     value={suspiciousUrl}
                     onChange={(e) => setSuspiciousUrl(e.target.value)}
-                    disabled={loading}
+                    disabled={isBusy}
                     placeholder="https://..."
                     className="w-full border border-[#dce1da] bg-[#fafbf8] p-3 text-sm outline-none focus:border-[#d76b42] disabled:opacity-60"
                   />
@@ -336,14 +537,14 @@ async function handleSubmit(e) {
                   role="alert"
                   className="mt-6 p-4 bg-[#fbeae4] border border-[#efc7b8] text-[#8c3a1f] text-sm"
                 >
-                  <p className="font-bold">Could not check the message</p>
+                  <p className="font-bold">Could not check the input</p>
                   <p className="text-xs mt-1 leading-5">{error}</p>
                 </div>
               )}
 
               <button
                 type="submit"
-                disabled={loading}
+                disabled={isBusy}
                 className="w-full mt-7 bg-[#173b43] text-white py-5 text-sm font-semibold tracking-wide hover:bg-[#24545b] transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
               >
                 {loading ? "Checking the message..." : "Check this message"}
@@ -361,7 +562,7 @@ async function handleSubmit(e) {
               )}
             </form>
 
-            {/* Result */}
+            {/* Result (reused for text and audio analysis) */}
             {result && level && (
               <div ref={resultRef} className="space-y-6 scroll-mt-6">
                 {/* Score card */}
@@ -396,16 +597,6 @@ async function handleSubmit(e) {
                   </div>
 
                   <p className="mt-5 font-semibold text-sm">{level.summary}</p>
-                 {/* <p className="text-xs text-[#66766f] leading-6 mt-2">
-                    {result.explanation}
-                  </p>
-
-                  <div className="mt-6 pt-5 border-t border-[#e9ebe6] flex items-center justify-between gap-4">
-                    <span className="text-xs text-[#69776e]">Scam type</span>
-                    <span className="text-sm font-semibold text-right">
-                      {result.category}
-                    </span>
-                  </div> */}
                 </div>
 
                 {/* Scam category */}
@@ -431,7 +622,7 @@ async function handleSubmit(e) {
                   <h3 className="text-xl font-semibold">Warning signs found</h3>
                   {result.indicators.length === 0 ? (
                     <p className="text-xs text-[#66766f] mt-4">
-                      No known warning signs found in this message.
+                      No known warning signs found in this input.
                     </p>
                   ) : (
                     <ul className="mt-5 space-y-3">
@@ -475,7 +666,7 @@ async function handleSubmit(e) {
                     onClick={handleReset}
                     className="text-xs border border-[#cbd3c9] px-4 py-3 text-[#526761] hover:border-[#d76b42] hover:text-[#d76b42]"
                   >
-                    Check another message
+                    Check another item
                   </button>
                 </div>
               </div>
@@ -508,14 +699,14 @@ async function handleSubmit(e) {
             </div>
 
             <div className="bg-[#e9e8df] p-7 border border-[#d9ddd5]">
-              <p className="text-xs font-bold text-[#d76b42]">Prototype notice</p>
+              <p className="text-xs font-bold text-[#d76b42]">Analysis note</p>
               <h3 className="text-xl font-semibold mt-3">
-                This check uses simple rules.
+                AI assists, but verify important claims.
               </h3>
               <p className="text-xs text-[#69776e] leading-6 mt-3">
-                It is not AI yet, and it can be wrong. A low score does not
-                prove a message is safe. If you feel unsure, ask the real
-                company using its official number.
+                A low score does not guarantee a message or voice clip is safe.
+                If something feels off, contact the bank, bKash, Nagad, or
+                organization through its official channel.
               </p>
             </div>
           </aside>

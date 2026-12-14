@@ -6,7 +6,7 @@ from typing import List, Literal, Optional
 from uuid import UUID
 
 from dotenv import load_dotenv
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
 from google import genai
 from google.genai import types
 from pydantic import BaseModel, ConfigDict, Field
@@ -346,6 +346,88 @@ def analyze_message(
     fallback["method"] = "rule-based fallback"
     return fallback
 
+MAX_AUDIO_BYTES = 5 * 1024 * 1024  # 5 MB
+ALLOWED_AUDIO_MIME_TYPES = {
+    "audio/mpeg",
+    "audio/mp3",
+    "audio/mp4",
+    "audio/m4a",
+    "audio/x-m4a",
+    "audio/aac",
+    "audio/ogg",
+    "audio/opus",
+    "audio/wav",
+    "audio/x-wav",
+    "audio/webm",
+    "audio/flac",
+}
+
+
+def _analyze_audio_with_gemini(
+    audio_bytes: bytes,
+    mime_type: str,
+    channel: Optional[str] = None,
+    sender_number: Optional[str] = None,
+) -> dict:
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key or not api_key.strip():
+        raise RuntimeError("GEMINI_API_KEY is not configured")
+
+    prompt = (
+        "You are a fraud and scam risk analyst for Bangladesh (supporting English and Bangla speech, "
+        "mobile banking scams like bKash/Nagad/Rocket, job/lottery scams, and impersonation).\n"
+        "Listen to the audio clip, transcribe or summarize the relevant spoken claims in your explanation, "
+        "and return a structured scam assessment.\n\n"
+        "Scoring guidelines:\n"
+        "- 60-100 (High): Requests for mobile banking PIN/OTP (bKash, Nagad, Rocket), "
+        "upfront registration/processing fees for prizes or jobs, urgent account suspension threats, "
+        "or impersonation of bank/helpline/police/officials.\n"
+        "- 30-59 (Medium): Unsolicited offers, vague urgency, or unverified caller claims without direct credential or money requests.\n"
+        "- 0-29 (Low): Normal everyday speech with no scam indicators.\n\n"
+        f"Channel: {channel or 'phone call or voice note'}\n"
+        f"Sender number: {sender_number or 'none'}\n"
+    )
+
+    client = genai.Client(api_key=api_key.strip())
+    try:
+        response = client.models.generate_content(
+            model=GEMINI_MODEL,
+            contents=[
+                types.Part.from_bytes(data=audio_bytes, mime_type=mime_type),
+                prompt,
+            ],
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema=_GeminiScamOutput,
+                temperature=0.2,
+            ),
+        )
+        raw_text = (response.text or "").strip()
+        if not raw_text:
+            raise RuntimeError("Empty response from Gemini")
+
+        parsed = _GeminiScamOutput.model_validate(json.loads(raw_text))
+        score = max(0, min(int(parsed.risk_score), 100))
+        level = parsed.risk_level
+
+        return {
+            "risk_score": score,
+            "risk_level": level,
+            "category": parsed.category.strip() or "General scam risk",
+            "indicators": [
+                {"label": item.label, "points": item.points} for item in parsed.indicators
+            ],
+            "explanation": parsed.explanation.strip(),
+            "next_steps": NEXT_STEPS[level],
+            "method": f"gemini-audio ({GEMINI_MODEL})",
+        }
+    finally:
+        close_fn = getattr(client, "close", None)
+        if callable(close_fn):
+            try:
+                close_fn()
+            except Exception:
+                pass
 
 def _get_optional_user(
     authorization: Optional[str] = Header(default=None),
@@ -411,3 +493,57 @@ def get_analysis_history(
         .order_by(AnalysisRecord.created_at.desc(), AnalysisRecord.id.desc())
         .all()
     )
+
+@router.post("/audio")
+async def analyze_audio(
+    file: UploadFile = File(...),
+    channel: Optional[str] = Form(default=None),
+    sender_number: Optional[str] = Form(default=None),
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(_get_optional_user),
+):
+    content_type = (file.content_type or "").lower().strip()
+    if content_type not in ALLOWED_AUDIO_MIME_TYPES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported audio type: {content_type or 'unknown'}.",
+        )
+
+    audio_bytes = await file.read()
+    if not audio_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded audio file is empty.")
+    if len(audio_bytes) > MAX_AUDIO_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail="Audio file exceeds the 5 MB limit.",
+        )
+
+    try:
+        result = _analyze_audio_with_gemini(
+            audio_bytes=audio_bytes,
+            mime_type=content_type,
+            channel=channel,
+            sender_number=sender_number,
+        )
+    except Exception as exc:
+        print("AUDIO GEMINI ERROR:", repr(exc))
+        raise HTTPException(
+            status_code=503,
+            detail="Please type what the caller said.",
+        )
+
+    if current_user is not None:
+        summary_text = f"[Audio: {file.filename or 'clip'}] {result['explanation']}"[:5000]
+        record = AnalysisRecord(
+            user_id=current_user.id,
+            text=summary_text,
+            channel=channel or "audio",
+            risk_score=result["risk_score"],
+            risk_level=result["risk_level"],
+            category=result["category"],
+        )
+        db.add(record)
+        db.commit()
+        db.refresh(record)
+
+    return result
