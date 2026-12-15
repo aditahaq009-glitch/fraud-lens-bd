@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -27,6 +28,23 @@ function clearSession() {
 export default function TopNav({ active }) {
   const [user, setUser] = useState(null);
   const [checked, setChecked] = useState(false);
+  const [dark, setDark] = useState(false);
+
+  useEffect(() => {
+    setDark(document.documentElement.classList.contains("dark"));
+  }, []);
+
+  function toggleTheme() {
+    const next = !dark;
+
+    document.documentElement.classList.toggle("dark", next);
+
+    try {
+      localStorage.setItem("theme", next ? "dark" : "light");
+    } catch {}
+
+    setDark(next);
+  }
 
   useEffect(() => {
     let live = true;
@@ -92,10 +110,12 @@ export default function TopNav({ active }) {
         <div className="bg-[#173b43] text-[#e9f0df] w-10 h-10 flex items-center justify-center font-bold text-xl">
           F.
         </div>
+
         <div>
           <p className="font-bold tracking-tight text-lg leading-none">
             FRAUD LENS <span className="text-[#d76b42]">BD</span>
           </p>
+
           <p className="text-[9px] tracking-[3px] mt-1 text-[#71817d]">
             COMMUNITY INTELLIGENCE
           </p>
@@ -116,6 +136,15 @@ export default function TopNav({ active }) {
             {link.label}
           </Link>
         ))}
+
+        <button
+          onClick={toggleTheme}
+          aria-label="Toggle dark mode"
+          title="Toggle dark mode"
+          className="hover:text-[#d76b42] transition-colors"
+        >
+          {dark ? "☀️" : "🌙"}
+        </button>
 
         {checked && (
           <>
