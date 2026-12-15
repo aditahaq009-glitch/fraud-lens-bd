@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -15,6 +16,7 @@ import {
   YAxis,
 } from "recharts";
 import TopNav from "../components/TopNav";
+import Icon from "../components/Icon";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
@@ -68,13 +70,16 @@ function monthlySeries(reports, count = 6) {
   return buckets;
 }
 
-function StatCard({ label, value }) {
+function StatCard({ label, value, icon }) {
   return (
-    <div className="bg-white border border-[#e0e3dc] p-5">
-      <p className="text-[10px] tracking-[2px] font-bold text-[#87948b]">
-        {label}
-      </p>
-      <p className="text-3xl font-semibold mt-2">{value}</p>
+    <div className="bg-white border border-[#e0e3dc] p-5 flex items-center gap-4">
+      <span className="flex items-center justify-center w-11 h-11 shrink-0 bg-[#fbeae4] text-[#d76b42]">
+        <Icon name={icon} className="w-5 h-5" />
+      </span>
+      <div>
+        <p className="text-[10px] tracking-[2px] font-bold text-[#87948b]">{label}</p>
+        <p className="text-3xl font-semibold mt-1">{value}</p>
+      </div>
     </div>
   );
 }
@@ -162,8 +167,7 @@ export default function DashboardPage() {
           <span className="text-[#d76b42] italic font-normal"> trends.</span>
         </h1>
         <p className="mt-5 max-w-xl text-[#66766f] leading-7 text-sm">
-          A quick look at what the community is reporting. All numbers and
-          charts come from submitted reports.
+          Numbers and charts come from submitted reports.
         </p>
 
         <div className="mt-10 flex flex-wrap items-center gap-3">
@@ -186,13 +190,14 @@ export default function DashboardPage() {
         {!loading && !error && (
           <>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-5">
-              <StatCard label="TOTAL REPORTS" value={reports.length} />
-              <StatCard label="UNVERIFIED" value={unverified} />
+              <StatCard label="TOTAL REPORTS" value={reports.length} icon="flag" />
+              <StatCard label="UNVERIFIED" value={unverified} icon="alert" />
               <StatCard
                 label="REPORTED LOSS (BDT)"
                 value={totalLoss.toLocaleString("en-US")}
+                icon="wallet"
               />
-              <StatCard label="CATEGORIES" value={byCategory.length} />
+              <StatCard label="CATEGORIES" value={byCategory.length} icon="chart" />
             </div>
 
             <div className="bg-white border border-[#e0e3dc] p-6 mt-4">
