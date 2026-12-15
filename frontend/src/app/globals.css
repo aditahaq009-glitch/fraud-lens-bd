@@ -12,15 +12,39 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
+/* Dark mode: toggled by adding "dark" to <html> (see TopNav.js) */
+.dark body { background: #0f1b1e; color: #e8eeea; }
+
+/* page and surface backgrounds */
+.dark .bg-\[\#faf9f5\], .dark .bg-\[\#f3f5ef\], .dark .bg-\[\#f3f2ec\],
+.dark .bg-\[\#fafbf8\], .dark .bg-\[\#e9e8df\] { background-color: #0f1b1e; }
+.dark .bg-white, .dark .bg-\[\#e9ebe6\] { background-color: #162429; }
+.dark .bg-\[\#173b43\] { background-color: #1d4a53; }
+
+/* tinted warning/alert backgrounds */
+.dark .bg-\[\#fbeae4\], .dark .bg-\[\#fff1ed\], .dark .bg-\[\#faf4ec\],
+.dark .bg-\[\#f8ecd2\], .dark .bg-\[\#edf5ed\] { background-color: #2a2420; }
+
+/* text */
+.dark .text-\[\#263d39\], .dark .text-\[\#172b35\], .dark .text-\[\#173b43\] { color: #e8eeea; }
+.dark .text-\[\#66766f\], .dark .text-\[\#84918a\], .dark .text-\[\#526761\],
+.dark .text-\[\#71817d\], .dark .text-\[\#87948b\], .dark .text-\[\#69776e\],
+.dark .text-\[\#9aa49b\], .dark .text-\[\#89948e\] { color: #9db0a8; }
+.dark .text-\[\#a63d1f\], .dark .text-\[\#a65c36\] { color: #f0a58a; }
+
+/* borders */
+.dark .border-\[\#e0e3dc\], .dark .border-\[\#e9ebe6\], .dark .border-\[\#dce1da\],
+.dark .border-\[\#d9ddd5\], .dark .border-\[\#cbd3c9\] { border-color: #2a3b40; }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+.dark .bg-\[\#f0f1eb\] { background-color: #12242a; }
+.dark .border-\[\#e0e3d9\], .dark .border-\[\#e4e5dd\], .dark .border-\[\#c9d1c9\] { border-color: #2a3b40; }
+.dark .text-\[\#829089\], .dark .text-\[\#68776f\] { color: #9db0a8; }
+.dark .text-\[\#17434a\] { color: #8fd0d8; }
+.dark .bg-\[\#e3f1e8\] { background-color: #1b2e24; }
+.dark .text-\[\#1f6b43\] { color: #7fd3a0; }

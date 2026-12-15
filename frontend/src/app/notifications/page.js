@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import TopNav from "../components/TopNav";
 import AuthGuard from "../components/AuthGuard";
+import Icon from "../components/Icon";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
@@ -120,9 +121,10 @@ function NotificationsContent() {
         )}
 
         {!loading && !error && notifications.length === 0 && (
-          <p className="mt-8 text-sm text-[#66766f]">
-            You have no notifications yet.
-          </p>
+          <div className="mt-8 bg-white border border-[#e0e3dc] p-10 text-center">
+            <Icon name="bell" className="w-10 h-10 mx-auto text-[#d76b42]" />
+            <p className="mt-3 text-sm text-[#66766f]">You&apos;re all caught up.</p>
+          </div>
         )}
 
         {!loading && !error && notifications.length > 0 && (
@@ -133,7 +135,12 @@ function NotificationsContent() {
                 className="bg-white border border-[#e0e3dc] p-5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="font-semibold">{item.title}</p>
+                  <div className="flex items-center gap-3">
+                    <span className="flex items-center justify-center w-9 h-9 shrink-0 bg-[#fbeae4] text-[#d76b42]">
+                      <Icon name="bell" className="w-4 h-4" />
+                    </span>
+                    <p className="font-semibold">{item.title}</p>
+                  </div>
                   <span className="text-[10px] tracking-[2px] font-bold bg-[#e9ebe6] text-[#526761] px-2 py-1">
                     {KIND_LABELS[item.kind] || "UPDATE"}
                   </span>

@@ -133,7 +133,7 @@ export default function LoginPage() {
         )}
 
         <p className="mt-8 text-sm text-[#526761]">
-          Don't have an account?{" "}
+          Don&apos;t have an account?{" "}
           <Link href="/signup" className="font-semibold text-[#bd6949] hover:underline">
             Create one
           </Link>

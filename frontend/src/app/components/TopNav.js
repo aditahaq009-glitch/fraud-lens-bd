@@ -28,6 +28,14 @@ export default function TopNav({ active }) {
   const [user, setUser] = useState(null);
   const [checked, setChecked] = useState(false);
 
+  function toggleTheme() {
+    const next = !document.documentElement.classList.contains("dark");
+    document.documentElement.classList.toggle("dark", next);
+    try {
+      localStorage.setItem("theme", next ? "dark" : "light");
+    } catch {}
+  }
+
   useEffect(() => {
     let live = true;
 
@@ -44,8 +52,6 @@ export default function TopNav({ active }) {
       }
 
       if (parsed) {
-        setUser(parsed);
-
         // Drop the session shown in the nav if the token has expired.
         fetch(`${API_URL}/auth/me`, {
           headers: { Authorization: `Bearer ${token}` },
@@ -57,12 +63,18 @@ export default function TopNav({ active }) {
             }
           })
           .catch(() => {});
+
+        queueMicrotask(() => {
+          if (live) setUser(parsed);
+        });
       }
     } else if (token || storedUser) {
       clearSession();
     }
 
-    setChecked(true);
+    queueMicrotask(() => {
+      if (live) setChecked(true);
+    });
 
     // Back/forward cache: a page restored after logout must not show a user.
     function handlePageShow(event) {
@@ -92,10 +104,12 @@ export default function TopNav({ active }) {
         <div className="bg-[#173b43] text-[#e9f0df] w-10 h-10 flex items-center justify-center font-bold text-xl">
           F.
         </div>
+
         <div>
           <p className="font-bold tracking-tight text-lg leading-none">
             FRAUD LENS <span className="text-[#d76b42]">BD</span>
           </p>
+
           <p className="text-[9px] tracking-[3px] mt-1 text-[#71817d]">
             COMMUNITY INTELLIGENCE
           </p>
@@ -116,6 +130,16 @@ export default function TopNav({ active }) {
             {link.label}
           </Link>
         ))}
+
+        <button
+          onClick={toggleTheme}
+          aria-label="Toggle dark mode"
+          title="Toggle dark mode"
+          className="hover:text-[#d76b42] transition-colors"
+        >
+          <span className="theme-moon">🌙</span>
+          <span className="theme-sun">☀️</span>
+        </button>
 
         {checked && (
           <>

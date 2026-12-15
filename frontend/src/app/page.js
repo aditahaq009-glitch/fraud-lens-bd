@@ -1,9 +1,9 @@
-﻿
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import Link from "next/link";
 import TopNav from "./components/TopNav";
+import Icon from "./components/Icon";
 
 const examples = [
   "01712345678",
@@ -12,27 +12,9 @@ const examples = [
 ];
 
 const tools = [
-  {
-    number: "01",
-    title: "Scam Analysis",
-    description: "Check suspicious messages, links and text for common warning signs.",
-    href: "/analysis",
-    action: "Analyze a message",
-  },
-  {
-    number: "02",
-    title: "Community Registry",
-    description: "Explore reported numbers, websites and suspicious online activity.",
-    href: "/registry",
-    action: "Explore reports",
-  },
-  {
-    number: "03",
-    title: "Product vs Reality",
-    description: "Compare what an online seller advertised with what you actually received.",
-    href: "/product-report",
-    action: "Compare a purchase",
-  },
+  { number: "01", icon: "shield", title: "Scam Analysis", description: "Paste a message, get a risk check.", href: "/analysis", action: "Analyze a message" },
+  { number: "02", icon: "flag", title: "Community Registry", description: "Browse what people reported.", href: "/registry", action: "Explore reports" },
+  { number: "03", icon: "cart", title: "Product vs Reality", description: "Advertised vs what you received.", href: "/product-report", action: "Compare a purchase" },
 ];
 
 export default function Home() {
@@ -67,8 +49,7 @@ export default function Home() {
             </h1>
 
             <p className="text-[#526761] text-lg leading-8 mt-7 max-w-lg">
-              Not sure about a phone number, message or online seller?
-              Check what others have reported before you make your next move.
+              Check a number, message or seller before you pay.
             </p>
 
             <form onSubmit={handleSearch} className="mt-9 max-w-xl">
@@ -130,8 +111,8 @@ export default function Home() {
 
             <div className="bg-white/10 border-l-2 border-[#df926e] p-5">
               <p className="text-sm leading-7 text-[#edf0e9]">
-                "Congratulations! You have won a cash prize.
-                Verify your account immediately using this link."
+                &quot;Congratulations! You have won a cash prize.
+                Verify your account immediately using this link.&quot;
               </p>
             </div>
 
@@ -206,10 +187,6 @@ export default function Home() {
                 Tools to help you stay informed.
               </h2>
             </div>
-            <p className="text-base text-[#526761] max-w-sm leading-7">
-              From checking suspicious messages to sharing your experience,
-              find the right tool for the situation.
-            </p>
           </div>
 
           <div className="grid md:grid-cols-3 gap-8">
@@ -217,17 +194,15 @@ export default function Home() {
               <Link
                 href={tool.href}
                 key={tool.number}
-                className="group border-t-2 border-[#17434a] pt-6 hover:border-[#bd6949] transition-colors"
+                className="group bg-white border border-[#e0e3dc] p-7 hover:border-[#d76b42] transition-colors"
               >
-                <p className="text-xs text-[#bd6949] font-bold mb-6">
-                  {tool.number}
-                </p>
-                <h3 className="text-xl font-semibold mb-3 group-hover:text-[#bd6949]">
+                <span className="flex items-center justify-center w-14 h-14 bg-[#fbeae4] text-[#d76b42]">
+                  <Icon name={tool.icon} className="w-7 h-7" />
+                </span>
+                <h3 className="text-xl font-semibold mt-6 mb-2 group-hover:text-[#bd6949]">
                   {tool.title}
                 </h3>
-                <p className="text-base text-[#526761] leading-8 min-h-20">
-                  {tool.description}
-                </p>
+                <p className="text-sm text-[#526761]">{tool.description}</p>
                 <p className="text-sm font-semibold mt-5 text-[#17434a] group-hover:text-[#bd6949]">
                   {tool.action} →
                 </p>
@@ -248,19 +223,17 @@ export default function Home() {
 
         <div className="grid md:grid-cols-3 gap-10">
           {[
-            ["01", "Search", "Look up a suspicious number, website or seller."],
-            ["02", "Understand", "Review reported incidents and possible warning signs."],
-            ["03", "Contribute", "Share your experience and help others stay alert."],
-          ].map(([number, title, description]) => (
-            <div key={number} className="flex gap-5">
-              <span className="text-2xl font-semibold text-[#bd6949]">
-                {number}
+            ["search", "Search", "Look up a number, site or seller."],
+            ["shield", "Understand", "See reports and warning signs."],
+            ["megaphone", "Contribute", "Share your experience."],
+          ].map(([icon, title, description]) => (
+            <div key={title} className="flex gap-5 items-start">
+              <span className="flex items-center justify-center w-12 h-12 shrink-0 bg-[#173b43] text-white">
+                <Icon name={icon} className="w-6 h-6" />
               </span>
               <div>
-                <h3 className="text-lg font-semibold mb-2">{title}</h3>
-                <p className="text-base text-[#526761] leading-8">
-                  {description}
-                </p>
+                <h3 className="text-lg font-semibold mb-1">{title}</h3>
+                <p className="text-sm text-[#526761]">{description}</p>
               </div>
             </div>
           ))}
@@ -277,10 +250,6 @@ export default function Home() {
             <h2 className="text-3xl font-semibold leading-tight">
               One shared report could help someone avoid a scam.
             </h2>
-            <p className="text-base text-[#e3ebe8] mt-4 leading-8">
-              Help build awareness by sharing suspicious activity and
-              online shopping experiences.
-            </p>
           </div>
 
           <Link

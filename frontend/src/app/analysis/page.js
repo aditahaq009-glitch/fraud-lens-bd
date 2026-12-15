@@ -323,11 +323,11 @@ export default function AnalysisPage() {
         <div className="grid grid-cols-1 lg:grid-cols-[1.5fr_0.8fr] gap-6">
           <div className="space-y-6">
             {/* Screenshot upload */}
-            <div className="border-2 border-dashed border-[#cbd3c9] bg-[#f8f9f5] p-5">
-              <p className="text-sm font-bold text-[#172b35]">
+            <div className="border-2 border-dashed border-[#8c988f] dark:border-[#426168] bg-[#e7e9e1] dark:bg-[#13292e] p-5">
+              <p className="text-sm font-bold text-[#172b35] dark:text-[#f3f2ec]">
                 Have a screenshot? Upload it here
               </p>
-              <p className="text-xs text-[#66766f] mt-1">
+              <p className="text-xs text-[#526761] dark:text-[#b4c5bd] mt-1">
                 Works with English and Bangla screenshots (PNG, JPG). We will read the message for you.
               </p>
 
@@ -349,18 +349,18 @@ export default function AnalysisPage() {
               />
 
               {screenshotName && !ocrLoading && (
-                <p className="text-xs text-[#526761] mt-3">
+                <p className="text-xs text-[#435650] dark:text-[#c7d6cf] mt-3">
                   Loaded: <span className="font-semibold">{screenshotName}</span> (check the text below, then click &ldquo;Check this message&rdquo;)
                 </p>
               )}
             </div>
 
             {/* Audio upload & player */}
-            <div className="border-2 border-dashed border-[#cbd3c9] bg-[#f8f9f5] p-5">
-              <p className="text-sm font-bold text-[#172b35]">
+            <div className="border-2 border-dashed border-[#8c988f] dark:border-[#426168] bg-[#e7e9e1] dark:bg-[#13292e] p-5">
+              <p className="text-sm font-bold text-[#172b35] dark:text-[#f3f2ec]">
                 Have a voice note or call recording? Upload audio
               </p>
-              <p className="text-xs text-[#66766f] mt-1">
+              <p className="text-xs text-[#526761] dark:text-[#b4c5bd] mt-1">
                 Supports Bangla and English audio clips up to 5 MB (MP3, M4A, WAV, OGG/OPUS).
               </p>
 
@@ -398,7 +398,7 @@ export default function AnalysisPage() {
                   <button
                     type="button"
                     onClick={clearAudioSelection}
-                    className="text-xs border border-[#cbd3c9] bg-white px-3 py-3 text-[#526761] hover:border-[#d76b42] hover:text-[#d76b42]"
+                    className="text-xs border border-[#9aa69d] dark:border-[#426168] bg-[#f3f2ec] dark:bg-[#1c383e] px-3 py-3 text-[#435650] dark:text-[#e3ece7] hover:border-[#d76b42] hover:text-[#d76b42]"
                   >
                     Remove
                   </button>
@@ -407,7 +407,7 @@ export default function AnalysisPage() {
 
               {audioFile && (
                 <div className="mt-4 space-y-3">
-                  <p className="text-xs text-[#526761]">
+                  <p className="text-xs text-[#435650] dark:text-[#c7d6cf]">
                     Selected: <span className="font-semibold">{audioFile.name}</span>{" "}
                     ({(audioFile.size / (1024 * 1024)).toFixed(2)} MB)
                   </p>
@@ -424,7 +424,7 @@ export default function AnalysisPage() {
               {audioLoading && (
                 <div
                   role="status"
-                  className="mt-3 flex items-center gap-3 text-xs text-[#66766f]"
+                  className="mt-3 flex items-center gap-3 text-xs text-[#526761] dark:text-[#b4c5bd]"
                 >
                   <span className="inline-block w-4 h-4 border-2 border-[#d76b42] border-t-transparent rounded-full animate-spin" />
                   Listening to the audio clip and checking for scam signs...

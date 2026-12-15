@@ -1,11 +1,12 @@
 "use client";
-
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import TopNav from "../components/TopNav";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
 export default function ModerationPage() {
+  const router = useRouter();
   const [reports, setReports] = useState([]);
   const [selected, setSelected] = useState(null);
   const [evidence, setEvidence] = useState(null);
@@ -33,7 +34,7 @@ const [disputeMessage, setDisputeMessage] = useState("");
     const token = sessionStorage.getItem("access_token");
 
     if (!token) {
-      window.location.href = "/login";
+      router.replace("/login");
       throw new Error("Authentication required.");
     }
 
@@ -47,7 +48,7 @@ const [disputeMessage, setDisputeMessage] = useState("");
     });
 
     if (response.status === 401) {
-      window.location.href = "/login";
+      router.replace("/login");
       throw new Error("Session expired.");
     }
 
@@ -184,8 +185,17 @@ async function resolveDispute(decision) {
 }
 
   useEffect(() => {
-  loadReports();
-  loadDisputes();
+  let live = true;
+
+  queueMicrotask(() => {
+    if (!live) return;
+    loadReports();
+    loadDisputes();
+  });
+
+  return () => {
+    live = false;
+  };
 }, []);
 
   async function reviewReport(report) {
