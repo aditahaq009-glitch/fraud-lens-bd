@@ -1,5 +1,4 @@
-﻿
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -112,8 +111,8 @@ export default function Home() {
 
             <div className="bg-white/10 border-l-2 border-[#df926e] p-5">
               <p className="text-sm leading-7 text-[#edf0e9]">
-                "Congratulations! You have won a cash prize.
-                Verify your account immediately using this link."
+                &quot;Congratulations! You have won a cash prize.
+                Verify your account immediately using this link.&quot;
               </p>
             </div>
 

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import TopNav from "../components/TopNav";
 import AuthGuard from "../components/AuthGuard";
+import Icon from "../components/Icon";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
@@ -29,13 +30,20 @@ function formatDate(value) {
   });
 }
 
-function StatCard({ label, value }) {
+function StatCard({ label, value, icon }) {
   return (
-    <div className="bg-white border border-[#e0e3dc] p-5">
-      <p className="text-[10px] tracking-[2px] font-bold text-[#87948b]">
-        {label}
-      </p>
-      <p className="text-3xl font-semibold mt-2">{value}</p>
+    <div className="bg-white border border-[#e0e3dc] p-5 flex items-center gap-4">
+      {icon && (
+        <span className="flex items-center justify-center w-11 h-11 shrink-0 bg-[#fbeae4] text-[#d76b42]">
+          <Icon name={icon} className="w-5 h-5" />
+        </span>
+      )}
+      <div>
+        <p className="text-[10px] tracking-[2px] font-bold text-[#87948b]">
+          {label}
+        </p>
+        <p className="text-3xl font-semibold mt-1">{value}</p>
+      </div>
     </div>
   );
 }
@@ -152,11 +160,28 @@ function ProfileContent() {
               <StatCard
                 label="TRUST SCORE"
                 value={Math.round(trust.trust_score)}
+                icon="shield"
               />
-              <StatCard label="REPORTS" value={trust.total_reports} />
-              <StatCard label="VERIFIED" value={trust.verified_reports} />
-              <StatCard label="DISMISSED" value={trust.dismissed_reports} />
-              <StatCard label="VOTES CAST" value={data.votes_cast} />
+              <StatCard
+                label="REPORTS"
+                value={trust.total_reports}
+                icon="flag"
+              />
+              <StatCard
+                label="VERIFIED"
+                value={trust.verified_reports}
+                icon="check"
+              />
+              <StatCard
+                label="DISMISSED"
+                value={trust.dismissed_reports}
+                icon="x"
+              />
+              <StatCard
+                label="VOTES CAST"
+                value={data.votes_cast}
+                icon="chart"
+              />
             </div>
 
             <p className="mt-3 text-xs text-[#87948b] leading-6">

@@ -41,7 +41,10 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
 .dark .bg-\[\#f0f1eb\] { background-color: #12242a; }
 .dark .border-\[\#e0e3d9\], .dark .border-\[\#e4e5dd\], .dark .border-\[\#c9d1c9\] { border-color: #2a3b40; }
 .dark .text-\[\#829089\], .dark .text-\[\#68776f\] { color: #9db0a8; }
 .dark .text-\[\#17434a\] { color: #8fd0d8; }
+.dark .bg-\[\#e3f1e8\] { background-color: #1b2e24; }
+.dark .text-\[\#1f6b43\] { color: #7fd3a0; }

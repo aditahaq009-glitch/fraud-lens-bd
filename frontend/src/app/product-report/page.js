@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import TopNav from "../components/TopNav";
 import AuthGuard from "../components/AuthGuard";
+import Icon from "../components/Icon";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB, same limit as the backend
@@ -140,11 +141,21 @@ function ProductReportContent() {
             what you got.
           </span>
         </h1>
-        <p className="mt-5 max-w-xl text-[#66766f] leading-7 text-sm">
-          Ordered something online and received something very different?
-          Compare the advertised product with what was delivered and warn
-          others.
-        </p>
+        <div className="mt-8 flex items-center gap-4 max-w-md">
+          <div className="flex-1 bg-white border border-[#e0e3dc] p-4 text-center">
+            <span className="inline-flex items-center justify-center w-11 h-11 bg-[#e3f1e8] text-[#1f6b43]">
+              <Icon name="cart" className="w-5 h-5" />
+            </span>
+            <p className="text-xs font-bold mt-2">What they showed</p>
+          </div>
+          <Icon name="arrow" className="w-6 h-6 text-[#d76b42] shrink-0" />
+          <div className="flex-1 bg-white border border-[#e0e3dc] p-4 text-center">
+            <span className="inline-flex items-center justify-center w-11 h-11 bg-[#fbeae4] text-[#a63d1f]">
+              <Icon name="alert" className="w-5 h-5" />
+            </span>
+            <p className="text-xs font-bold mt-2">What you got</p>
+          </div>
+        </div>
       </section>
 
       <section className="max-w-7xl mx-auto px-6 md:px-12 pb-20">

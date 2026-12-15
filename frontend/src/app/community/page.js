@@ -344,7 +344,7 @@ async function downloadEvidence(reportId, evidenceId) {
           </p>
 
           <h2 className="text-xl font-semibold mt-2">
-            A report isn't a verdict.
+            A report isn&apos;t a verdict.
           </h2>
 
           <p className="text-xs text-[#69776e] leading-6 mt-2">

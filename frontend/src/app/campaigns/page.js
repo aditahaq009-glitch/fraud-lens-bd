@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import TopNav from "../components/TopNav";
+import Icon from "../components/Icon";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
@@ -214,9 +215,8 @@ export default function CampaignsPage() {
           <span className="text-[#d76b42] italic font-normal"> reports.</span>
         </h1>
         <p className="mt-5 max-w-2xl text-[#66766f] leading-7 text-sm">
-          When two or more reports share the same phone number, website or
-          seller page, they are grouped into a campaign. Click a circle or
-          square in the graph to see details.
+          Reports that share a number, website or page are grouped here. Click a
+          node in the graph for details.
         </p>
 
         <div className="mt-6 p-4 bg-[#fbf3de] border border-[#efdcae] text-[#8a6212] text-xs leading-6 max-w-3xl">
@@ -273,9 +273,15 @@ export default function CampaignsPage() {
                   }`}
                 >
                   <div className="flex justify-between items-start gap-2">
-                    <p className="font-semibold text-sm break-words">
-                      {campaign.name}
-                    </p>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Icon
+                        name="link"
+                        className="w-4 h-4 shrink-0 text-[#d76b42]"
+                      />
+                      <p className="font-semibold text-sm break-words">
+                        {campaign.name}
+                      </p>
+                    </div>
                     <span
                       className={`text-[10px] font-bold px-2 py-1 ${
                         RISK_STYLES[campaign.risk_level] || RISK_STYLES.Low

@@ -429,7 +429,7 @@ async function handleSubmit(e) {
                 IMPORTANT / TRUST & SAFETY
               </p>
               <h3 className="text-xl font-semibold mt-3">
-                A report isn't a verdict.
+                A report isn&apos;t a verdict.
               </h3>
               <p className="text-xs text-[#69776e] leading-6 mt-3">
                 All submitted reports should initially remain

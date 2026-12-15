@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -28,22 +27,13 @@ function clearSession() {
 export default function TopNav({ active }) {
   const [user, setUser] = useState(null);
   const [checked, setChecked] = useState(false);
-  const [dark, setDark] = useState(false);
-
-  useEffect(() => {
-    setDark(document.documentElement.classList.contains("dark"));
-  }, []);
 
   function toggleTheme() {
-    const next = !dark;
-
+    const next = !document.documentElement.classList.contains("dark");
     document.documentElement.classList.toggle("dark", next);
-
     try {
       localStorage.setItem("theme", next ? "dark" : "light");
     } catch {}
-
-    setDark(next);
   }
 
   useEffect(() => {
@@ -62,8 +52,6 @@ export default function TopNav({ active }) {
       }
 
       if (parsed) {
-        setUser(parsed);
-
         // Drop the session shown in the nav if the token has expired.
         fetch(`${API_URL}/auth/me`, {
           headers: { Authorization: `Bearer ${token}` },
@@ -75,12 +63,18 @@ export default function TopNav({ active }) {
             }
           })
           .catch(() => {});
+
+        queueMicrotask(() => {
+          if (live) setUser(parsed);
+        });
       }
     } else if (token || storedUser) {
       clearSession();
     }
 
-    setChecked(true);
+    queueMicrotask(() => {
+      if (live) setChecked(true);
+    });
 
     // Back/forward cache: a page restored after logout must not show a user.
     function handlePageShow(event) {
@@ -143,7 +137,8 @@ export default function TopNav({ active }) {
           title="Toggle dark mode"
           className="hover:text-[#d76b42] transition-colors"
         >
-          {dark ? "☀️" : "🌙"}
+          <span className="theme-moon">🌙</span>
+          <span className="theme-sun">☀️</span>
         </button>
 
         {checked && (

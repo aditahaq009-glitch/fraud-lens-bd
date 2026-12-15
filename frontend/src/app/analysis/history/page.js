@@ -28,17 +28,20 @@ export default function AnalysisHistoryPage() {
   const [errorMsg, setErrorMsg] = useState("");
 
   useEffect(() => {
-    const token =
-      typeof window !== "undefined" ? sessionStorage.getItem("access_token") : null;
-
-    if (!token) {
-      setStatus("unauthenticated");
-      return;
-    }
-
     let active = true;
 
     async function loadHistory() {
+      const token = sessionStorage.getItem("access_token");
+
+      if (!token) {
+        if (active) {
+          queueMicrotask(() => {
+            if (active) setStatus("unauthenticated");
+          });
+        }
+        return;
+      }
+
       try {
         const res = await fetch(`${API_URL}/analysis/history`, {
           headers: {
@@ -50,11 +53,13 @@ export default function AnalysisHistoryPage() {
           if (active) setStatus("unauthenticated");
           return;
         }
+
         if (!res.ok) {
           throw new Error("Could not load history.");
         }
 
         const data = await res.json();
+
         if (active) {
           setItems(Array.isArray(data) ? data : []);
           setStatus("ready");
@@ -68,6 +73,7 @@ export default function AnalysisHistoryPage() {
     }
 
     loadHistory();
+
     return () => {
       active = false;
     };
@@ -136,6 +142,7 @@ export default function AnalysisHistoryPage() {
             {items.map((item) => {
               const badgeClass =
                 BADGE_STYLES[item.risk_level] || "bg-[#eceee9] text-[#172b35]";
+
               return (
                 <article
                   key={item.id}
@@ -144,9 +151,7 @@ export default function AnalysisHistoryPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#66766f]">
                     <span>{formatDate(item.created_at)}</span>
                     <div className="flex items-center gap-3">
-                      <span
-                        className={`px-2.5 py-1 font-semibold ${badgeClass}`}
-                      >
+                      <span className={`px-2.5 py-1 font-semibold ${badgeClass}`}>
                         {item.risk_level}
                       </span>
                       <span className="font-semibold text-[#172b35]">
@@ -155,6 +160,7 @@ export default function AnalysisHistoryPage() {
                       <span>{item.category}</span>
                     </div>
                   </div>
+
                   <p className="text-sm text-[#172b35] break-words">
                     {formatPreview(item.text)}
                   </p>
