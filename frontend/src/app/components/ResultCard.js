@@ -30,6 +30,13 @@ function formatDate(value) {
   });
 }
 
+function typeIcon(query = "") {
+  const q = query.trim();
+  if (/^[+\d][\d\s\-()]{6,}$/.test(q)) return "phone";
+  if (/\.[a-z]{2,}/i.test(q) && !q.includes(" ")) return "globe";
+  return "store";
+}
+
 export default function ResultCard({ item }) {
   const [open, setOpen] = useState(false);
   const isDemo = item.source === "demo";
@@ -38,7 +45,12 @@ export default function ResultCard({ item }) {
   return (
     <div className="bg-white border border-[#e0e3dc] p-5 md:p-6">
       <div className="flex flex-wrap justify-between items-start gap-3">
-        <p className="font-semibold text-lg break-all">{item.query}</p>
+        <div className="flex items-center gap-3 min-w-0">
+  <span className="flex items-center justify-center w-10 h-10 shrink-0 bg-[#f3f5ef] text-[#173b43]">
+    <Icon name={typeIcon(item.query)} className="w-5 h-5" />
+  </span>
+  <p className="font-semibold text-lg break-all">{item.query}</p>
+</div>
         <span
           className={`text-xs font-semibold px-3 py-1 ${statusStyle(
             item.status

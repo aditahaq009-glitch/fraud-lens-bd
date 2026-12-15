@@ -1,8 +1,10 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import TopNav from "../components/TopNav";
+import Icon from "../components/Icon";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
@@ -137,7 +139,10 @@ export default function AlertsPage() {
                   className="bg-white border border-[#e0e3dc] p-5 md:p-6"
                 >
                   <div className="flex flex-wrap justify-between items-start gap-3">
-                    <p className="font-semibold text-lg">{alert.title}</p>
+                    <div className="flex items-center gap-3">
+                      <Icon name="alert" className="w-5 h-5 text-[#d76b42] shrink-0" />
+                      <p className="font-semibold text-lg">{alert.title}</p>
+                    </div>
                     <span
                       className={`text-xs font-semibold px-3 py-1 uppercase ${
                         SEVERITY_STYLES[alert.severity] || SEVERITY_STYLES.low
@@ -186,10 +191,10 @@ export default function AlertsPage() {
             </div>
 
             {rules && (
-              <div className="mt-10 bg-white border border-[#e0e3dc] p-5 text-xs text-[#66766f] leading-6">
-                <p className="text-[10px] tracking-[2px] font-bold text-[#d76b42] mb-2">
+              <details className="mt-10 bg-white border border-[#e0e3dc] p-5 text-xs text-[#66766f] leading-6">
+                <summary className="cursor-pointer text-[10px] tracking-[2px] font-bold text-[#d76b42]">
                   HOW ALERTS WORK
-                </p>
+                </summary>
                 <ul className="list-disc pl-5 space-y-1">
                   <li>
                     The same number, website or page appears in{" "}
@@ -209,7 +214,7 @@ export default function AlertsPage() {
                   Alerts are based on unverified community reports and are not
                   proof of fraud.
                 </p>
-              </div>
+              </details>
             )}
           </>
         )}
