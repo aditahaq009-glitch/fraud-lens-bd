@@ -23,3 +23,6 @@ Thumbs.db
 
 # Uploaded evidence
 uploads/
+/backend/playwright_test.db*
+
+/backend/playwright_uploads/
